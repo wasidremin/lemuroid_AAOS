@@ -42,7 +42,7 @@ These are the only edits outside `src/car`, `src/phone`, `src/testCar` and docs.
 
 | File | Change | Why |
 |---|---|---|
-| `lemuroid-app/build.gradle.kts` | `platform` flavor dimension (`phone` default, `car`); car `applicationId`; `carExcludedCores` packaging excludes; car release signed with `secrets/upload-key.properties` when present; JUnit for tests | Car variant, own Play listing, smaller APK, own upload key |
+| `lemuroid-app/build.gradle.kts` | `platform` flavor dimension (`phone` default, `car`); car `applicationId`; `carExcludedCores` packaging excludes; car `minSdk` 29; car release signed with `secrets/upload-key.properties` when present; JUnit for tests | Car variant, own Play listing, smaller APK, own upload key |
 | `baselineprofile/build.gradle.kts` | Matching `platform` flavors | Variant matching |
 | `build.gradle.kts` (root) | `missingDimensionStrategy("platform", "phone")` for dynamic-feature modules | The cores submodule doesn't know the new dimension |
 | `.github/workflows/publish.yml` | Builds `assembleFreeDynamicPhone` | Keeps the upstream release the phone APK |
@@ -92,7 +92,7 @@ tools/car/check_car.sh                                       # no-SDK fallback: 
 - **Comments say why, with evidence and a date.** For example: "measured on the 2026-10-18 drive", "owner, 2026-12-18". Don't narrate the next line, and don't leave comments describing old code.
 - **Keep the system list in step:** `CarSystems.ENABLED` (car code) and `carExcludedCores` (`lemuroid-app/build.gradle.kts`). Enlarging the list is the owner's decision.
 - **Style:** upstream ktlint config (`.editorconfig`, 120 columns, trailing commas). Car tool screens use plain framework views (no Compose, no DI) so `check_car.sh` can compile them without the SDK.
-- **minSdk is 23** (shared with phones). Guard newer APIs with `Build.VERSION.SDK_INT` checks even in car code. Cars run API 29+, but lint and the compiler don't know that.
+- **minSdk:** 23 for the phone build, 29 for the car flavor (Play's automatic protection refused 23, 2026-12-18). Car-only code may assume API 29; shared code still runs on 23, so guard newer APIs there with `Build.VERSION.SDK_INT` checks.
 - **No new dependencies or permissions** without asking the owner.
 
 ### Privacy (reports leave the car)

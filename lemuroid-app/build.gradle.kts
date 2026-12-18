@@ -81,6 +81,9 @@ android {
             dimension = "platform"
             // Its own Play listing (owner, 2026-12-18); com.swordfish.lemuroid belongs to upstream.
             applicationId = "wasidremin.lemuroid.car"
+            // AAOS starts at Android 10 (API 29), and Play's automatic protection refused the first
+            // upload at minSdk 23 (needs 24+, Play Console, 2026-12-18). Phones keep upstream's 23.
+            minSdk = 29
         }
     }
 
