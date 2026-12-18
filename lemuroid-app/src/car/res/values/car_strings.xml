@@ -21,9 +21,13 @@
     <string name="car_fit_automatic">Automatic</string>
     <string name="car_fit_reset">Back to automatic screen fit.</string>
 
-    <string name="car_diag_intro">Car diagnostics. Press every button on your controller while this screen is open, try the tests, then Upload.</string>
+    <string name="car_diag_intro">Car diagnostics. Plugging in, pairing and the drive block are logged whenever the app runs. Press every button on your controller while this screen is open, try the tests, then Upload.</string>
     <string name="car_diag_refresh">Refresh</string>
     <string name="car_diag_bluetooth">Allow Bluetooth</string>
+    <string name="car_diag_find_controllers">Find controllers</string>
+    <string name="car_diag_found">Controllers nearby: put the controller in pairing mode, tap Find controllers, then Pair.</string>
+    <string name="car_diag_pair">Pair</string>
+    <string name="car_diag_unnamed">Unnamed device</string>
     <string name="car_diag_folder">Test folder picker</string>
     <string name="car_diag_audio">Test game audio</string>
     <string name="car_diag_server">Report server</string>

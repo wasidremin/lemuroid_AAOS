@@ -31,9 +31,15 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
-    <!-- Car diagnostics only: lists paired controllers (docs/car/TASKS.md C5). Review before a
-         production release whether it should stay. -->
+    <!-- Car diagnostics only: lists paired controllers (docs/car/TASKS.md C5) and, with SCAN,
+         finds and pairs a controller from the app, because GM's Bluetooth settings only pair
+         phones (owner approved SCAN, 2026-12-18). Never used for location. Review before a
+         production release whether they should stay (C20). -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="s" />
 
     <!-- Own name, and the Games category on cars -->
     <application

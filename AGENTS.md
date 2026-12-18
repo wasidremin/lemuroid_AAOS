@@ -29,10 +29,11 @@ Two agents share this branch. Small, focused commits, one task per commit where 
 | `lemuroid-app/src/car/` | **Car-only** code, manifest and resources. Merged on top of `src/main` for every `*Car*` variant |
 | `lemuroid-app/src/car/java/com/swordfish/lemuroid/app/platform/PlatformHooks.kt` | The car build's hooks: the only entry points from shared code into car code |
 | `lemuroid-app/src/phone/java/.../app/platform/PlatformHooks.kt` | The phone build's no-op twin. **Same public signatures**, checked by `tools/car/check_car.sh` |
-| `lemuroid-app/src/car/java/com/swordfish/lemuroid/car/` | `CarSystems` (launch systems), `audio/` (audio focus), `fit/` (screen fit), `diag/` (diagnostics), `tools/` (Car tools screen) |
+| `lemuroid-app/src/car/java/com/swordfish/lemuroid/car/` | `CarSystems` (launch systems), `audio/` (audio focus), `fit/` (screen fit), `diag/` (diagnostics and the app-wide `CarEventLog`), `tools/` (Car tools screen) |
 | `lemuroid-app/src/testCar/` | JVM unit tests for the car build's pure decisions. `car/shared/` holds tests that need the shared modules: Gradle only, `check_car.sh` skips them |
 | `lemuroid-app/src/main/java/.../app/platform/GameAudioControl.kt` | The one shared interface the hooks need |
 | `tools/car/check_car.sh` | Compiles car code and runs its tests without a full Android build |
+| `tools/car/play_upload.py` | Uploads the car AAB to Play's Automotive internal track (standard library and `openssl` only) |
 | `docs/car/` | `PLAN.md` (what and why), `TASKS.md` (board and log), `NOTICE.md` (outside code and facts) |
 | `CAR.md` | Short human guide: build, run on the emulator, what to test |
 
@@ -77,6 +78,7 @@ tools/car/check_car.sh                                       # no-SDK fallback: 
 - **Emulator:** Android Studio ▸ Device Manager ▸ Automotive. Test landscape 1408p, portrait, and an Equinox-like profile (2914×1134 with synthetic top and right cutouts). Simulate driving under Extended controls ▸ Car data (gear, speed).
 - **The car:** an AAB uploaded to the Play internal track (owner only, C10).
 - **Release AAB:** `./gradlew :lemuroid-app:bundleFreeBundleCarRelease` → `lemuroid-app/build/outputs/bundle/freeBundleCarRelease/`. Signed with the car upload key in `secrets/` (git-ignored, on the owner's ThinkPad only; created 2026-12-18, SHA-256 `17:73:C1:49:…:EC:9A`). Without it the build falls back to upstream's missing `release.jks` and fails.
+- **Uploading to Play:** `PLAY_SERVICE_ACCOUNT=~/Code/ocbm/play-service-account.json tools/car/play_upload.py` uploads the release AAB to `automotive:internal` and commits it. The owner allowed agents to upload to the internal track (2026-12-18); any other track or a production release still needs his say-so.
 - **Car version codes:** upstream's `versionCode` × 1000 + `carBuild` (in `lemuroid-app/build.gradle.kts`). Raise `carBuild` before every Play upload, even one Play refuses (a refused upload still uses its code); reset it to 1 when upstream's code changes. Log each upload's code in TASKS.md.
 
 ## Rules
@@ -109,7 +111,7 @@ tools/car/check_car.sh                                       # no-SDK fallback: 
 - Push only to `origin` = `wasidremin/lemuroid_AAOS`. Never push to or open PRs against `Swordfish90/Lemuroid`.
 - Commit messages: a short summary line naming the task (`C14: car touch pad defaults`). Agents end the message with a trailer, `Agent: Claude` or `Agent: Gemini`, so `git log` shows who did what.
 - To take upstream changes: `git remote add upstream https://github.com/Swordfish90/Lemuroid`, merge `upstream/master` into `master`, then into `aaos`. Re-check the shared-code table afterwards.
-- **Ask the owner before:** publishing to Play, changing the app ID or signing, adding permissions or dependencies, changing the launch systems, deleting anything on his server.
+- **Ask the owner before:** publishing to Play (internal-track uploads of car builds are allowed, 2026-12-18), changing the app ID or signing, adding permissions or dependencies, changing the launch systems, deleting anything on his server.
 - Never commit signing keys, `play-service-account.json`, `.env` files or uploaded car reports.
 
 ## GM AAOS facts (from ocbm_equinoxev; don't re-derive)

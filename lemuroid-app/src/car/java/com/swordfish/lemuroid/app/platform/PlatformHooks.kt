@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import com.swordfish.lemuroid.car.CarSystems
 import com.swordfish.lemuroid.car.audio.CarAudioFocus
+import com.swordfish.lemuroid.car.diag.CarEventLog
 import com.swordfish.lemuroid.car.fit.ScreenFitInstaller
 import com.swordfish.lemuroid.car.tools.CarToolsActivity
 import com.swordfish.lemuroid.lib.library.GameSystem
@@ -19,6 +20,7 @@ object PlatformHooks {
 
     /** Called from Application.onCreate in every process, before any library scan or activity. */
     fun onApplicationCreate(app: Application) {
+        CarEventLog.install(app)
         GameSystem.restrictTo(CarSystems.ENABLED)
         ScreenFitInstaller.install(app)
     }

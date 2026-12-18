@@ -3,7 +3,10 @@ package com.swordfish.lemuroid.car.diag
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -11,7 +14,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
-import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -23,7 +25,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.view.Gravity
@@ -50,36 +51,31 @@ import kotlin.math.sin
  * One screen that reports the display geometry, every input device (and every key or stick it
  * sends while the screen is open), USB devices, paired Bluetooth device classes, storage volumes,
  * whether the folder picker can reach a USB stick, whether game audio focus is granted, and the
- * activity's own lifecycle (shift out of Park with it open to see the drive block). Upload sends
- * the report to the owner's log server; a copy stays in the app's files.
+ * app-wide event log ([CarEventLog], kept since the app started). "Find controllers" pairs a
+ * Bluetooth pad from here, because GM's Bluetooth settings only offer to pair a phone (owner,
+ * 2026-12-18). Upload sends the report to the owner's log server; a copy stays in the app's files.
  */
 class CarDiagnosticsActivity : Activity(), FullWindowActivity {
-    private val startedAt = SystemClock.elapsedRealtime()
-    private val events = ArrayDeque<String>()
     private val main = Handler(Looper.getMainLooper())
 
     private lateinit var reportView: TextView
     private lateinit var eventsView: TextView
     private lateinit var statusView: TextView
     private lateinit var serverField: EditText
+    private lateinit var foundList: LinearLayout
+
+    // Addresses stay in memory only, to tell devices apart; they never reach the log.
+    private val seen = mutableSetOf<String>()
 
     private val lastAxes = mutableMapOf<String, Float>()
 
     private val inputListener =
         object : InputManager.InputDeviceListener {
-            override fun onInputDeviceAdded(deviceId: Int) {
-                log("input added: " + describeInput(InputDevice.getDevice(deviceId)))
-                refresh()
-            }
+            override fun onInputDeviceAdded(deviceId: Int) = refresh()
 
-            override fun onInputDeviceRemoved(deviceId: Int) {
-                log("input removed: id=$deviceId")
-                refresh()
-            }
+            override fun onInputDeviceRemoved(deviceId: Int) = refresh()
 
-            override fun onInputDeviceChanged(deviceId: Int) {
-                log("input changed: id=$deviceId")
-            }
+            override fun onInputDeviceChanged(deviceId: Int) {}
         }
 
     private val usbReceiver =
@@ -88,10 +84,16 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
                 context: Context,
                 intent: Intent,
             ) {
-                val device = usbDeviceFrom(intent)
-                log(intent.action.orEmpty().substringAfterLast('.') + ": " + (device?.let(::describeUsb) ?: "?"))
                 refresh()
             }
+        }
+
+    private val bluetoothReceiver =
+        object : BroadcastReceiver() {
+            override fun onReceive(
+                context: Context,
+                intent: Intent,
+            ) = onBluetoothEvent(intent)
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,40 +106,39 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
                 addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
                 addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
             }
+        val bluetoothFilter =
+            IntentFilter().apply {
+                addAction(BluetoothDevice.ACTION_FOUND)
+                addAction(BluetoothAdapter.ACTION_DISCOVERY_STARTED)
+                addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+                addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+                addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
+                addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                addAction(HID_HOST_STATE_CHANGED)
+            }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(usbReceiver, filter, Context.RECEIVER_EXPORTED)
+            registerReceiver(bluetoothReceiver, bluetoothFilter, Context.RECEIVER_EXPORTED)
         } else {
             registerReceiver(usbReceiver, filter)
+            registerReceiver(bluetoothReceiver, bluetoothFilter)
         }
         reportView.post { refresh() }
     }
 
+    @SuppressLint("MissingPermission")
     override fun onDestroy() {
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(inputListener)
         unregisterReceiver(usbReceiver)
+        unregisterReceiver(bluetoothReceiver)
+        if (hasBluetoothScan()) runCatching { bluetoothAdapter()?.cancelDiscovery() }
         super.onDestroy()
     }
 
-    // The lifecycle lines are the drive-block test: shift out of Park with this screen open, and
-    // the system's blocking screen shows up here as pause (and stop, in compatibility mode).
-    override fun onStart() {
-        super.onStart()
-        log("lifecycle: start")
-    }
-
+    // Lifecycle lines (the drive-block test) come from CarEventLog; this only redraws them.
     override fun onResume() {
         super.onResume()
-        log("lifecycle: resume")
-    }
-
-    override fun onPause() {
-        log("lifecycle: pause")
-        super.onPause()
-    }
-
-    override fun onStop() {
-        log("lifecycle: stop")
-        super.onStop()
+        showEvents()
     }
 
     // Every key from every device is logged before the screen handles it, so a controller's buttons
@@ -189,10 +190,15 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_BLUETOOTH) {
-            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-            log("bluetooth permission: " + if (granted) "granted" else "denied")
+        if (requestCode == REQUEST_BLUETOOTH || requestCode == REQUEST_SCAN) {
+            val answers =
+                permissions.indices.joinToString(" ") { i ->
+                    permissions[i].substringAfterLast('.') + "=" +
+                        if (grantResults.getOrNull(i) == PackageManager.PERMISSION_GRANTED) "granted" else "denied"
+                }
+            log("bluetooth permission: $answers")
             refresh()
+            if (requestCode == REQUEST_SCAN && hasBluetoothScan()) findControllers()
         }
     }
 
@@ -207,10 +213,17 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
             row(
                 button(getString(R.string.car_diag_refresh)) { refresh() },
                 button(getString(R.string.car_diag_bluetooth)) { askBluetooth() },
+                button(getString(R.string.car_diag_find_controllers)) { findControllers() },
                 button(getString(R.string.car_diag_folder)) { testFolderPicker() },
                 button(getString(R.string.car_diag_audio)) { testAudioFocus() },
             ),
         )
+        column.addView(text(getString(R.string.car_diag_found), 16f))
+        foundList =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+        column.addView(foundList)
         serverField =
             EditText(this).apply {
                 setText(ReportUploader.baseUrl(this@CarDiagnosticsActivity))
@@ -233,10 +246,16 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
 
     private fun refresh() {
         reportView.text = snapshot().joinToString("\n")
+        showEvents()
     }
 
-    /** The full report: a fresh snapshot of every section, then the event log. */
-    private fun report(): List<String> = snapshot() + listOf("--- events (oldest first)") + events.toList()
+    private fun showEvents() {
+        if (::eventsView.isInitialized) eventsView.text = CarEventLog.recent(SHOWN_EVENTS).joinToString("\n")
+    }
+
+    /** The full report: a fresh snapshot of every section, then the app-wide event log. */
+    private fun report(): List<String> =
+        snapshot() + listOf("--- events since the app started (oldest first)") + CarEventLog.recent(REPORT_EVENTS)
 
     private fun snapshot(): List<String> =
         buildList {
@@ -311,29 +330,12 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
     private fun inputLines(): List<String> {
         val devices = InputDevice.getDeviceIds().toList().mapNotNull { InputDevice.getDevice(it) }
         val controllers = devices.count { DiagnosticsFormat.isController(it.sources) }
-        return listOf("controllers=$controllers of ${devices.size} devices") + devices.map(::describeInput)
-    }
-
-    private fun describeInput(device: InputDevice?): String {
-        if (device == null) return "?"
-        val external = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) " external=" + device.isExternal else ""
-        return "id=" + device.id + " '" + device.name + "' " + DiagnosticsFormat.sources(device.sources) +
-            " vid:pid=" + DiagnosticsFormat.hex4(device.vendorId) + ":" + DiagnosticsFormat.hex4(device.productId) +
-            " controller#" + device.controllerNumber + external
+        return listOf("controllers=$controllers of ${devices.size} devices") + devices.map(CarEventLog::describeInput)
     }
 
     private fun usbLines(): List<String> {
         val devices = getSystemService(UsbManager::class.java)?.deviceList?.values.orEmpty()
-        return listOf("usb devices=${devices.size}") + devices.map(::describeUsb)
-    }
-
-    private fun describeUsb(device: UsbDevice): String {
-        val interfaces =
-            (0 until device.interfaceCount).joinToString(",") {
-                DiagnosticsFormat.usbClass(device.getInterface(it).interfaceClass)
-            }
-        return DiagnosticsFormat.hex4(device.vendorId) + ":" + DiagnosticsFormat.hex4(device.productId) +
-            " class=" + DiagnosticsFormat.usbClass(device.deviceClass) + " interfaces=[" + interfaces + "]"
+        return listOf("usb devices=${devices.size}") + devices.map(CarEventLog::describeUsb)
     }
 
     // The permission is checked just below; lint cannot follow the early return through runCatching.
@@ -361,20 +363,141 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
     private fun storageLines(): List<String> {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return listOf("storage volumes need Android 7+")
         val volumes = getSystemService(StorageManager::class.java)?.storageVolumes.orEmpty()
-        return listOf("volumes=${volumes.size}") +
-            volumes.map { v ->
-                "'" + v.getDescription(this) + "' removable=" + v.isRemovable +
-                    " primary=" + v.isPrimary + " state=" + v.state
-            }
+        return listOf("volumes=${volumes.size}") + volumes.map { CarEventLog.describeVolume(this, it) }
     }
 
     private fun askBluetooth() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), REQUEST_BLUETOOTH)
+            requestPermissions(BLUETOOTH_PERMISSIONS, REQUEST_BLUETOOTH)
         } else {
             refresh()
         }
     }
+
+    private fun bluetoothAdapter(): BluetoothAdapter? = getSystemService(BluetoothManager::class.java)?.adapter
+
+    private fun hasBluetoothScan(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            BLUETOOTH_PERMISSIONS.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    /**
+     * Scans for nearby Bluetooth devices and offers to pair controllers. Also asks the system for
+     * the HID host profile, the part of Android's Bluetooth that turns a paired pad into an input
+     * device: if it never answers, this car cannot use Bluetooth controllers at all.
+     */
+    @SuppressLint("MissingPermission")
+    private fun findControllers() {
+        if (!hasBluetoothScan()) {
+            requestPermissions(BLUETOOTH_PERMISSIONS, REQUEST_SCAN)
+            return
+        }
+        val adapter = bluetoothAdapter()
+        if (adapter == null) {
+            log("find controllers: no bluetooth adapter")
+            return
+        }
+        if (!adapter.isEnabled) log("find controllers: bluetooth is off")
+        checkHidHost(adapter)
+        if (adapter.isDiscovering) adapter.cancelDiscovery()
+        val started = runCatching { adapter.startDiscovery() }
+        val outcome = started.fold({ if (it) "started" else "refused" }, { "failed: " + it.javaClass.simpleName })
+        log("find controllers: discovery $outcome")
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun checkHidHost(adapter: BluetoothAdapter) {
+        var answered = false
+        val listener =
+            object : BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(
+                    profile: Int,
+                    proxy: BluetoothProfile,
+                ) {
+                    answered = true
+                    val connected = runCatching { proxy.connectedDevices.size }.getOrNull()
+                    log("hid host profile: available, connected devices=$connected")
+                    adapter.closeProfileProxy(HID_HOST, proxy)
+                }
+
+                override fun onServiceDisconnected(profile: Int) {}
+            }
+        val asked = runCatching { adapter.getProfileProxy(this, listener, HID_HOST) }.getOrDefault(false)
+        if (!asked) {
+            log("hid host profile: not supported (proxy refused)")
+            return
+        }
+        main.postDelayed({ if (!answered) log("hid host profile: no answer after 5 s") }, 5_000)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun onBluetoothEvent(intent: Intent) {
+        val device = bluetoothDeviceFrom(intent)
+        val deviceClass = device?.let { runCatching { it.bluetoothClass?.deviceClass }.getOrNull() } ?: 0
+        val label = device?.let { describeBluetooth(it, deviceClass) } ?: "?"
+        when (intent.action) {
+            BluetoothAdapter.ACTION_DISCOVERY_STARTED -> log("discovery: scanning")
+            BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> log("discovery: finished, " + seen.size + " devices seen")
+            BluetoothDevice.ACTION_FOUND -> if (device != null) onFound(device, deviceClass, label)
+            BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
+                val from = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1)
+                val to = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
+                log("bond $label: " + DiagnosticsFormat.bondState(from) + " -> " + DiagnosticsFormat.bondState(to))
+                refresh()
+            }
+            BluetoothDevice.ACTION_ACL_CONNECTED -> log("link up: $label")
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> log("link down: $label")
+            HID_HOST_STATE_CHANGED -> {
+                val state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
+                log("hid host $label: " + DiagnosticsFormat.profileState(state))
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun onFound(
+        device: BluetoothDevice,
+        deviceClass: Int,
+        label: String,
+    ) {
+        if (!seen.add(device.address)) return
+        log("found $label type=" + device.type)
+        if (!DiagnosticsFormat.mayOfferPairing(deviceClass)) return
+        val shownName = runCatching { device.name }.getOrNull() ?: getString(R.string.car_diag_unnamed)
+        val pair =
+            button(getString(R.string.car_diag_pair)) {
+                runCatching { bluetoothAdapter()?.cancelDiscovery() }
+                val asked = runCatching { device.createBond() }
+                val outcome =
+                    asked.fold({ if (it) "requested" else "refused" }, { "failed: " + it.javaClass.simpleName })
+                log("pair $label: $outcome")
+            }
+        val row = row(pair)
+        row.addView(text("$shownName  (" + DiagnosticsFormat.bluetoothMajor(deviceClass) + ")", 16f))
+        foundList.addView(row)
+    }
+
+    // Only a peripheral's name goes in the log (DiagnosticsFormat.mayNameBluetooth).
+    @SuppressLint("MissingPermission")
+    private fun describeBluetooth(
+        device: BluetoothDevice,
+        deviceClass: Int,
+    ): String {
+        val name =
+            if (DiagnosticsFormat.mayNameBluetooth(deviceClass)) {
+                runCatching { device.name }.getOrNull()?.let { " '$it'" }.orEmpty()
+            } else {
+                ""
+            }
+        return DiagnosticsFormat.bluetoothMajor(deviceClass) + name
+    }
+
+    private fun bluetoothDeviceFrom(intent: Intent): BluetoothDevice? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+        }
 
     private fun testFolderPicker() {
         try {
@@ -455,19 +578,9 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
     }
 
     private fun log(line: String) {
-        val seconds = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
-        events.addLast(String.format(Locale.US, "%7.1fs ", seconds) + line)
-        while (events.size > MAX_EVENTS) events.removeFirst()
-        if (::eventsView.isInitialized) eventsView.text = events.toList().takeLast(SHOWN_EVENTS).joinToString("\n")
+        CarEventLog.log(line)
+        showEvents()
     }
-
-    private fun usbDeviceFrom(intent: Intent): UsbDevice? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
-        }
 
     private fun text(
         value: String,
@@ -504,8 +617,17 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
     private companion object {
         const val REQUEST_FOLDER = 1
         const val REQUEST_BLUETOOTH = 2
-        const val MAX_EVENTS = 400
+        const val REQUEST_SCAN = 3
         const val SHOWN_EVENTS = 40
+        const val REPORT_EVENTS = 1500
+
+        // BluetoothProfile.HID_HOST and its broadcast are hidden constants; the values are stable
+        // since Android 4 (BluetoothProfile.java, BluetoothHidHost.java).
+        const val HID_HOST = 4
+        const val HID_HOST_STATE_CHANGED = "android.bluetooth.input.profile.action.CONNECTION_STATE_CHANGED"
+
+        val BLUETOOTH_PERMISSIONS =
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
         const val TONE_MS = 1500
 
         val AXES =

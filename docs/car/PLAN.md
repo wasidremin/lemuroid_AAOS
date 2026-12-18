@@ -40,6 +40,9 @@ Nobody has published whether a GM VCU car accepts a game controller, over Blueto
 | GM's audio routing (gminfo3.7 reference) sends `USAGE_GAME` to the media bus. Apps have no control over routing. | `carlink_native/documents/reference/gminfo/third_party_access.md` | Request audio focus so the game doesn't play on top of the radio. This mapping is from gminfo3.7, not verified on the VCU. |
 | LibretroDroid's game stream plays as `USAGE_MEDIA` (AAudio), not `USAGE_GAME`. AAOS puts both usages in its MUSIC context, so a `USAGE_GAME` focus request still covers it. | AAOS 14 emulator, `dumpsys audio`, 2026-12-18 | Routing and focus behave as media. Check on the car (C11). |
 | An upload receiver on your server already takes logs from the car. | `CLAUDE.md`, "On this server" | Reuse it for Phase 0 probe reports. Logs carry numbers only: no MAC addresses. |
+| On the Equinox, Android runs as a guest under QNX: its touchscreen and keys are `QVM virtio-input` devices. `UsbManager` lists only GM's Microchip hub chips (`0424:4911`, `4915`, `49a0`). A USB stick still works in the folder picker (owner). | Car diagnostics report 2026-12-18 (252001), owner | Hardware access is decided outside Android. Expect USB controllers to be filtered; test them with 252002's always-on log. |
+| GM's Bluetooth settings offer to pair a phone only. | Owner, 2026-12-18 | Pair controllers from the app instead (diagnostics, Find controllers, 252002). |
+| The ocbm adapter can't pose as a USB controller: its gadget functions are compiled into its kernel (accessory, adb, mtp, mass_storage, ncm, iap2), no HID. | `wasidremin/ocbm_equinoxev` `docs/carplay/00_ARCHITECTURE.md` | A dongle route would have to relay input through the ocbm app over its USB link, sharing the CarPlay Bluetooth radio. Last resort only. |
 
 ### 1.3 Google's and GM's rules for car games
 
@@ -170,6 +173,9 @@ Mark which checks ran on the emulator and which on the car, as in ocbm.
 | 2026-12-18 | Phase 0 diagnostics first. Phone controller (3b) and Wi-Fi upload (Phase 4) on hold | Justin |
 | 2026-12-18 | Work is shared between Claude and Gemini, coordinated through `AGENTS.md` and `TASKS.md` | Justin |
 | 2026-12-18 | DEFAULT cutout mode plus optional calibration padding, instead of cutout mode ALWAYS | Claude (Phase 2 step 1) |
+| 2026-12-18 | The app is for the owner only: getting games from his server is acceptable (Phase 4). The USB stick works, so it is not urgent | Justin |
+| 2026-12-18 | Controllers: try pairing from the app first (252002). The ocbm-adapter relay only if that fails and the owner wants it | Justin |
+| 2026-12-18 | Agents may upload car builds to the Automotive internal track themselves (`tools/car/play_upload.py`) | Justin |
 
 ## Sources
 

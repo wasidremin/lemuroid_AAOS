@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.TimeZone
 
 class DiagnosticsFormatTest {
     @Test
@@ -47,5 +48,36 @@ class DiagnosticsFormatTest {
             "{\"device\":\"lemuroid-car\",\"lines\":[\"a \\\"pad\\\"\",\"x\\ny\"]}",
             DiagnosticsFormat.logsJson("lemuroid-car", listOf("a \"pad\"", "x\ny")),
         )
+    }
+
+    @Test
+    fun controllersAndClasslessDevicesAreOfferedForPairingButPhonesAndHeadsetsAreNot() {
+        assertTrue(DiagnosticsFormat.mayOfferPairing(0x0508))
+        assertTrue(DiagnosticsFormat.mayOfferPairing(0x2508))
+        assertTrue(DiagnosticsFormat.mayOfferPairing(0))
+        assertTrue(DiagnosticsFormat.mayOfferPairing(0x1F00))
+        assertFalse(DiagnosticsFormat.mayOfferPairing(0x020C))
+        assertFalse(DiagnosticsFormat.mayOfferPairing(0x0404))
+        assertFalse(DiagnosticsFormat.mayOfferPairing(0x010C))
+    }
+
+    @Test
+    fun bondAndProfileStatesReadAsWords() {
+        assertEquals("bonding", DiagnosticsFormat.bondState(11))
+        assertEquals("bonded", DiagnosticsFormat.bondState(12))
+        assertEquals("connected", DiagnosticsFormat.profileState(2))
+        assertEquals("state 9", DiagnosticsFormat.profileState(9))
+    }
+
+    @Test
+    fun anEventLineCarriesLocalTimeProcessAndText() {
+        val line = DiagnosticsFormat.eventLine(0L, "main", "app start", TimeZone.getTimeZone("UTC"))
+        assertEquals("01-01 00:00:00 [main] app start", line)
+    }
+
+    @Test
+    fun theEventLogKeepsOnlyItsNewestLines() {
+        assertEquals(listOf("c", "d"), DiagnosticsFormat.keepLast(listOf("a", "b", "c", "d"), 2))
+        assertEquals(listOf("a"), DiagnosticsFormat.keepLast(listOf("a"), 2))
     }
 }

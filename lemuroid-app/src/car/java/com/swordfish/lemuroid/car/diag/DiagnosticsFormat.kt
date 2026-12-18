@@ -1,6 +1,10 @@
 package com.swordfish.lemuroid.car.diag
 
 import android.view.InputDevice
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Pure: how the diagnostics report describes what it finds. Unit-tested (src/testCar).
@@ -68,6 +72,55 @@ object DiagnosticsFormat {
 
     /** Pure: whether a Bluetooth device's name may go in the report (peripherals only). */
     fun mayNameBluetooth(deviceClass: Int): Boolean = deviceClass and 0x1F00 == 0x0500
+
+    /**
+     * Pure: whether "Find controllers" offers to pair a device found nearby: peripherals, and
+     * devices with no class at all, because Bluetooth LE pads (Xbox Series, many 8BitDo modes)
+     * often advertise none. Phones, headsets and computers are never offered.
+     */
+    fun mayOfferPairing(deviceClass: Int): Boolean {
+        val major = deviceClass and 0x1F00
+        return major == 0x0500 || major == 0x1F00 || deviceClass == 0
+    }
+
+    /** Pure: a BluetoothDevice bond state as a word. */
+    fun bondState(state: Int): String =
+        when (state) {
+            10 -> "none"
+            11 -> "bonding"
+            12 -> "bonded"
+            else -> "state $state"
+        }
+
+    /** Pure: a Bluetooth profile connection state as a word. */
+    fun profileState(state: Int): String =
+        when (state) {
+            0 -> "disconnected"
+            1 -> "connecting"
+            2 -> "connected"
+            3 -> "disconnecting"
+            else -> "state $state"
+        }
+
+    /** Lines the event log keeps when its file outgrows its cap. */
+    const val EVENT_LINES_KEPT = 1500
+
+    /** Pure: one event log line, wall-clock time (local), the process, the event. */
+    fun eventLine(
+        wallMillis: Long,
+        process: String,
+        text: String,
+        zone: TimeZone = TimeZone.getDefault(),
+    ): String {
+        val format = SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).apply { timeZone = zone }
+        return format.format(Date(wallMillis)) + " [" + process + "] " + text
+    }
+
+    /** Pure: the last [count] lines, oldest first. */
+    fun keepLast(
+        lines: List<String>,
+        count: Int,
+    ): List<String> = if (lines.size <= count) lines else lines.subList(lines.size - count, lines.size)
 
     /** Pure: the JSON body the cloudbridge log server takes on POST /logs. */
     fun logsJson(
