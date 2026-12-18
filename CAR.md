@@ -1,46 +1,49 @@
-# Lemuroid for Android Automotive OS (AAOS)
+# Lemuroid Car: Lemuroid for Android Automotive OS
 
-This branch adds a `car` build of Lemuroid for cars running Android Automotive OS.
-It's a parked-only game: the car blocks it while driving, and it picks up where you left off when you park.
+This branch (`aaos`) adds a `car` build of Lemuroid for cars running Android Automotive OS. It's a parked-only game: the car blocks it while driving, and it picks up where you left off when you park.
 
-## What changed
+- **App ID:** `wasidremin.lemuroid.car`. **Name:** "Lemuroid Car".
+- **Systems:** NES, SNES, Game Boy / Color, GBA, Genesis.
+- **Agents and contributors:** read [AGENTS.md](AGENTS.md) first.
+- **Plan:** [docs/car/PLAN.md](docs/car/PLAN.md). **Task board:** [docs/car/TASKS.md](docs/car/TASKS.md).
 
-- New flavor dimension `platform` with two flavors:
-  - `phone`: the original Lemuroid (phones, tablets, Android TV). This is the default.
-  - `car`: adds `lemuroid-app/src/car/AndroidManifest.xml`.
-- The car manifest:
-  - requires `android.hardware.type.automotive`
-  - marks Wi-Fi, camera and both screen orientations as not required
-  - sets `android:appCategory="game"` so it's listed as a game on cars
-  - leaves out `distractionOptimized` on purpose, so the system blocks it while driving
-- `baselineprofile` got the matching flavors.
-- The root `build.gradle.kts` tells the Play dynamic core modules (in the `lemuroid-cores` submodule) to use the `phone` build.
-- `publish.yml` now builds `assembleFreeDynamicPhone`, so the GitHub release is still the phone APK.
+## What the car build adds
+
+- **Car manifest:** automotive only, the Games category, no driving use, its own name.
+- **Car tools** (Settings ▸ Car ▸ Car tools):
+  - **Car diagnostics:** reports the screen, every controller and button press, USB devices, paired Bluetooth device types, storage and the folder picker, game audio focus, and the drive block. Upload sends the report to the cloudbridge log server.
+  - **Screen fit:** drag eight dots onto the edge of the visible glass. Every screen then stays inside it. "Automatic" lets Android keep the app off the screen's cut-away corners.
+- **Audio focus:** the game takes over from the radio while you play and goes quiet if something else takes over.
+- **Smaller APK:** cores for the systems the car build doesn't offer are left out.
 
 ## Build and run on the AAOS emulator
 
-1. Clone with the cores submodule:
-   `git clone --recursive -b aaos <your repo URL>`
-   (or run `git submodule update --init` in an existing clone)
+1. Clone with the cores submodule: `git clone --recursive -b aaos https://github.com/wasidremin/lemuroid_AAOS`
+   (or run `git submodule update --init` in an existing clone).
 2. Open the project in Android Studio.
 3. In **Device Manager**, create a device from the **Automotive** category (for example "Automotive (1408p landscape)") with a recent Android Automotive system image.
 4. In **Build Variants**, set `lemuroid-app` to **freeBundleCarDebug**.
-   - `free`: no Google Play services, which many cars don't have
-   - `bundle`: the emulator cores are packed into the APK, so nothing has to download in the car
-5. Run the app on the Automotive emulator.
+   - `free`: no Google Play services dependencies.
+   - `bundle`: the cores are packed into the APK, so nothing has to download in the car.
+5. Run it on the Automotive emulator.
 
-From the command line: `./gradlew :lemuroid-app:assembleFreeBundleCarDebug`
+From the command line:
+
+```sh
+./gradlew :lemuroid-app:assembleFreeBundleCarDebug testFreeBundleCarDebugUnitTest
+```
 
 ## Things to test
 
-- **Driving block:** with a game running, open the emulator's Extended Controls → **Car data** and switch to driving (gear to Drive and/or speed above 0). The game should be covered by the "can't use while driving" screen, and the sound should stop. Switch back to Park and it should come back.
-- **Controllers:** pair a Bluetooth gamepad with the emulator or car and check the buttons.
-- **Screen sizes:** try both the landscape and portrait Automotive devices.
-- **Relaunch:** leave the app, then open it again from the launcher. Your game should restore (Lemuroid's auto-save is on by default). The full roadmap is in `AAOS_PLAN.md`.
+- **Drive block:** with a game running, open Extended controls ▸ **Car data** and switch to driving (gear to Drive and/or speed above 0). The "can't use while driving" screen should cover the game and the sound should stop. Switch back to Park and the game should come back, paused at the same spot.
+- **Diagnostics:** open Car tools ▸ Car diagnostics, press buttons on a controller, try each test button, then Upload.
+- **Screen fit:** try Screen fit on a profile with cutouts. Save it, then check the library, a game and its menu all stay inside the green rectangle.
+- **Audio:** start the radio or another media app, then a game. The other audio should stop. Leave the game and it should be free to play again.
+- **Screen sizes:** landscape and portrait Automotive devices.
+- **Relaunch:** leave the app, then open it again from the launcher. The game should restore (Lemuroid's auto-save is on by default).
 
 ## Before publishing
 
-- Change `applicationId` in `lemuroid-app/build.gradle.kts` (`com.swordfish.lemuroid` belongs to the original app).
-- Use your own signing key. The release config here uses the upstream keystore settings.
-- Lemuroid is GPL-3.0, so this fork has to stay GPL-3.0 and its source has to stay public.
-- Google Play has a separate review for car apps. Check the Android for Cars app quality guidelines for games.
+- Upload with your own key through Play App Signing. The release signing config in `lemuroid-app/build.gradle.kts` is upstream's.
+- Lemuroid is GPL-3.0, so this fork stays GPL-3.0 and its source stays public. Outside code is listed in [docs/car/NOTICE.md](docs/car/NOTICE.md).
+- Google Play reviews car apps separately (all tracks except internal). Check the car app quality guidelines for games, and see task C20.

@@ -3,6 +3,8 @@
 Target: Justin's Chevrolet Equinox EV (GM VCU head unit, AAOS 14) first. Then any GM car with Google built-in, then any AAOS car.
 Written 2026-12-18. Facts come from `wasidremin/ocbm_equinoxev` (cited by path), Google's docs and GM's announcements (links at the end).
 
+This file says **what** and **why**. Who is doing what, the state of each task and where it was verified are in [TASKS.md](TASKS.md). How to work in this repo is in [AGENTS.md](../../AGENTS.md).
+
 ---
 
 ## 1. What we know
@@ -70,35 +72,34 @@ Add a **Car diagnostics** screen to the car flavor: Settings ▸ Car ▸ Diagnos
 | Bluetooth controller | Pair an Xbox (BT model) or 8BitDo pad in the car's Bluetooth settings. Then list `InputDevice.getDeviceIds()` with sources, vendor/product and `SOURCE_GAMEPAD`. A "press every button" screen logs keycodes and axes. | The pad appears with `SOURCE_GAMEPAD`, and buttons and sticks register. |
 | USB controller | Plug a wired pad into each USB port. Log `UsbManager.deviceList` and the input-device list. Note any GM toast. | The pad appears as an input device, with no "USB device not supported" toast. |
 | USB stick ROMs | Fire `ACTION_OPEN_DOCUMENT_TREE`. List `StorageManager.storageVolumes`. | The picker opens and a USB folder can be granted and read. |
-| Phone controller network | Start a socket on port 8099 and show its address and a QR code. From the phone's browser on the same Wi-Fi (car on the phone's hotspot, or the car's hotspot), load a test page. | The page loads, and a round-trip ping is under about 30 ms. |
+| Phone controller network | *Deferred: the phone controller is on hold (owner, 2026-12-18).* Start a socket on port 8099 and show its address and a QR code. From the phone's browser on the same Wi-Fi, load a test page. | The page loads, and a round-trip ping is under about 30 ms. |
 | Screen | Log the window size, `densityDpi`, cutout rects, safe insets and refresh rate, with cutout mode `ALWAYS` and with `DEFAULT`. | Numbers match the 2026-10-18 drive, or record the new ones. |
 | Audio | Play the core's audio with the radio on, with and without audio focus. | The game ducks or pauses other media only when it holds focus. |
-| Performance | Run 60 s each of NES, SNES, GBA, Genesis and PS1 test content. Log the fps and frame-time spread. | Steady 60 fps (50 for PAL) on the 8- and 16-bit systems. Note where PS1, N64 and PSP land. |
+| Performance | Run 60 s each of NES, SNES, GBA and Genesis test content (homebrew or your own dumps). For now: watch for stutter; an fps log is task C21. | Steady 60 fps (50 for PAL). PS1, N64 and PSP aren't in the car build yet. |
 | Drive block | Shift out of Park mid-game, then back. | The game is blocked and silent, then resumes paused at the same spot. |
 
 **Decision point after Phase 0:**
 - If the controller works on Bluetooth or USB, Phase 3 is mostly done already.
 - If it doesn't, the phone controller (Phase 3b) becomes the main input, with touch as the backup.
 
-### Phase 1: car basics (partly done on the `aaos` branch)
+### Phase 1: car basics (code done 2026-12-18, not yet built)
 
 - [x] `car` flavor: automotive-only, `appCategory="game"`, unneeded hardware not required, no `distractionOptimized`.
-- [ ] Own `applicationId` (for example `wasidremin.lemuroid.car`), app name and icon. Use your own signing key, or Play App Signing.
-- [ ] **Audio focus:** request `AUDIOFOCUS_GAIN` with `USAGE_GAME` when a game resumes. Pause on loss and release on pause. Lemuroid requests no focus today, and LibretroDroid opens an Oboe stream with default attributes.
-- [ ] Turn off `requestLegacyExternalStorage` and the TV EPG permission in the car manifest. The leanback launcher entry is harmless, but remove it in the car flavor so it can't confuse review.
+- [x] Own `applicationId` `wasidremin.lemuroid.car` and name "Lemuroid Car" (owner, 2026-12-18). Icon still upstream's. Signing: use Play App Signing with your own upload key.
+- [x] Launch systems only: NES, SNES, Game Boy / Color, GBA, Genesis (owner, 2026-12-18). The other cores are dropped from the car APK.
+- [x] **Audio focus:** `AUDIOFOCUS_GAIN` with `USAGE_GAME` from the game's resume until it stops. Holding through a pause keeps the radio from starting while the translucent in-game menu is open. On loss the game is muted, not paused (the drive block already pauses it), and the user's own audio choice comes back on gain.
+- [ ] ~~Turn off `requestLegacyExternalStorage` and the TV EPG permission~~: left alone. Both are harmless on a car, and removing them risks the shared code paths.
 - [ ] Optional: map the wheel's `KEYCODE_F7` to quick-save inside a game. The key also skips the active media session, so only map it while a game has focus.
 
 ### Phase 2: fit the screen (AR-1, DO-1)
 
-1. **One car-safe rectangle for the whole app.**
-   - Set `layoutInDisplayCutoutMode = ALWAYS` (or `SHORT_EDGES`) in `onCreate`, before the first layout, in both the main and game activities.
-   - Swap the deprecated `systemUiVisibility` flags for `WindowInsetsControllerCompat`.
-   - Compute the rectangle from `WindowInsets.safeDrawing` plus cutout bounding rects. Recompute on every inset change, because GM's status bar can come back.
-2. **Port the glass-outline calibration** (`GlassOutline`, `OutlineView`, the drag-the-dots screen) as Settings ▸ Car ▸ Screen fit.
-   - Default: the rectangle from step 1.
-   - Calibrated: `maxRect()` of the outline.
-   - Store per-mille, as ocbm does, so it survives density changes.
-   - Bring the unit tests across too.
+1. **One car-safe rectangle for the whole app.** *Decided 2026-12-18:* keep Android's DEFAULT cutout mode for the app's own screens. In that mode Android keeps every window off the reported cutouts. On the Equinox that window is exactly the 2629×967 visible glass (ocbm's 2026-10-03 log). ALWAYS would put content under the cut-away glass and then every Compose screen would have to inset itself.
+2. **Glass-outline calibration** (done 2026-12-18, not yet run): Settings ▸ Car ▸ Car tools ▸ Screen fit.
+   - Ported `GlassOutline` and the outline editor from ocbm. The editor runs full-panel (cutout mode ALWAYS, bars hidden).
+   - The outline is stored in per-mille of the whole display, not of one window, because windows can sit at different offsets.
+   - With a calibration, `ScreenFitInstaller` pads every activity's content view so it stays inside `maxRect()`. That's one place for the library, game, menu and settings, and no Compose screen changes.
+   - No calibration means automatic (step 1).
+   - Unit tests: `src/testCar`.
 3. **Game screen.**
    - Lay the game view out inside the safe rectangle, not the window. Today `MobileGameScreen` pads only the top cutout.
    - At about 2629×967, a 4:3 game is about 1290 px wide, which leaves gutters of about 670 px each side. Put the touch pads there with no overlap. On narrower screens, fall back to the overlay.
@@ -158,12 +159,16 @@ Mark which checks ran on the emulator and which on the car, as in ocbm.
 
 ---
 
-## 3. Decisions for Justin
+## 3. Decisions
 
-1. **Phase 0 first?** Recommended: yes, one build, about 20 minutes parked.
-2. **App ID and name** for the Play listing.
-3. **Systems to support at launch.** Suggest 8- and 16-bit plus GBA. Add PS1, N64 and PSP after the Phase 0 performance numbers.
-4. **Phone controller:** build it now, or only if Phase 0 shows the car rejects controllers?
+| Date | Decision | By |
+|---|---|---|
+| 2026-12-18 | Start from Lemuroid; fork `wasidremin/lemuroid_AAOS`, work on branch `aaos` | Justin |
+| 2026-12-18 | App ID `wasidremin.lemuroid.car`, name "Lemuroid Car" | Justin |
+| 2026-12-18 | Launch systems: NES, SNES, Game Boy / Color, GBA, Genesis. PS1, N64 and PSP after the Phase 0 numbers | Justin |
+| 2026-12-18 | Phase 0 diagnostics first. Phone controller (3b) and Wi-Fi upload (Phase 4) on hold | Justin |
+| 2026-12-18 | Work is shared between Claude and Gemini, coordinated through `AGENTS.md` and `TASKS.md` | Justin |
+| 2026-12-18 | DEFAULT cutout mode plus optional calibration padding, instead of cutout mode ALWAYS | Claude (Phase 2 step 1) |
 
 ## Sources
 

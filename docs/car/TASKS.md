@@ -1,0 +1,51 @@
+# Car build task board
+
+The one place that says who is doing what. **Claim a task before you start it:** set its owner and change its state to `in progress` in the same commit as your first change. When you finish, set the state and fill in **Verified**. Then add a line to the log at the bottom.
+
+**States:** `open` · `in progress` · `done` · `blocked` (say on what) · `on hold` (owner's call)
+
+**Owners:** `Justin` · `Claude` · `Gemini` · `—` (unclaimed)
+
+**Verified** says where the work was proven, from weakest to strongest:
+- `none`
+- `compiled (stubs)`: kotlinc against android.jar via `tools/car/check_car.sh`
+- `unit`: JVM tests
+- `built`: Gradle `assembleFreeBundleCarDebug`
+- `emulator`: AAOS emulator
+- `car`: the Equinox, through the Play internal track
+
+Never write a stronger level than what actually ran.
+
+The plan behind these tasks: [PLAN.md](PLAN.md). The rules for working here: [AGENTS.md](../../AGENTS.md).
+
+## Tasks
+
+| ID | Task | State | Owner | Verified | Notes |
+|---|---|---|---|---|---|
+| C1 | `car` flavor: automotive-only manifest, `appCategory=game`, no `distractionOptimized` | done | Claude | none | Manifest XML parsed. First Gradle build is C8 |
+| C2 | App ID `wasidremin.lemuroid.car`, name "Lemuroid Car" | done | Claude | none | `car` flavor in `lemuroid-app/build.gradle.kts`; label in `src/car/AndroidManifest.xml` |
+| C3 | Launch systems only (NES, SNES, GB/GBC, GBA, Genesis): library filter and core exclusion | done | Claude | unit (logic) | `CarSystems.ENABLED` ↔ `carExcludedCores` must match. `GameSystem.restrictTo` logic tested on the JVM; APK packaging not yet built |
+| C4 | `PlatformHooks` (phone no-op / car) and call sites | done | Claude | compiled (stubs) | Twins' signatures checked equal. The call sites in `LemuroidApplication`, `BaseGameActivity` and `SettingsScreen` were reviewed, not compiled |
+| C5 | Car diagnostics screen (Phase 0) with upload to the cloudbridge log server | done | Claude | compiled (stubs) | Settings ▸ Car ▸ Car tools ▸ Car diagnostics. Uploads `{device:"lemuroid-car"}` to `POST {base}/logs` |
+| C6 | Screen fit: glass-outline editor and content padding | done | Claude | unit (math), compiled (stubs) | `ScreenFitInstaller` pads `android.R.id.content`. Interaction with Lemuroid's own cutout padding untested |
+| C7 | Audio focus (`USAGE_GAME`) from resume to stop, mute on loss, restore the user's choice | done | Claude | unit (policy), compiled (stubs) | Held through pause because the in-game menu is translucent. Not yet heard on a car |
+| C8 | **First real build:** `./gradlew :lemuroid-app:assembleFreeBundleCarDebug testFreeBundleCarDebugUnitTest`, then `assembleFreeBundlePhoneDebug` to prove the phone build is unchanged | open | — | — | Blocks everything below. Fix compile errors in shared code first: it was reviewed, not compiled |
+| C9 | Run the app on the AAOS 14 emulator, landscape 1408p and a 2914×1134 profile with synthetic top and right cutouts; walk the diagnostics, screen fit, a game, the drive block | open | — | — | ocbm's emulator recipe: its `docs/ops/00_BUILD_AND_DEPLOY.md` |
+| C10 | Play Console: new app `wasidremin.lemuroid.car`, AAOS form factor, internal track. Upload the first AAB | open | Justin | — | Owner-only (account, signing) |
+| C11 | **Phase 0 on the car:** pair a BT pad, plug in a USB pad, try a USB stick in the folder picker, test audio with the radio on, shift out of Park, then Upload | open | Justin | — | Report lands in the cloudbridge log as `lemuroid-car` |
+| C12 | Read the Phase 0 report; decide the controller path (real pads / phone controller / touch) and update PLAN.md §3 | open | — | — | Needs C11 |
+| C13 | Library UI for short wide screens: `NavigationRail` in place of the bottom bar, slimmer top bar, larger tiles | open | — | — | Car build only (through a hook) unless the owner says otherwise. Use the real density from C11 |
+| C14 | Touch pad defaults for the car: larger, inside the safe area, menu button clear of cutouts | open | — | — | `TouchControllerSettingsManager` defaults |
+| C15 | Integer-scale option for the game picture | open | — | — | |
+| C16 | Take audio focus only when the game's own audio is on, so a muted game doesn't stop the driver's music | open | — | — | `CarAudioFocus.acquire` |
+| C17 | Wheel favourite switch (`KEYCODE_F7`) as quick-save inside a game | open | — | — | Optional. F7 also skips the media session (ocbm finding) |
+| C18 | Phone as controller (HTTP + WebSocket, QR code) | on hold | — | — | Owner, 2026-12-18 |
+| C19 | Wi-Fi "Add games" upload page | on hold | — | — | Shares the server with C18 |
+| C20 | Before production: keep or drop `BLUETOOTH_CONNECT` (diagnostics only); own icon; AAOS screenshots; privacy policy | open | Justin | — | Ask the owner |
+| C21 | Frame-rate log during play (car build), for the PS1, N64 and PSP decision | open | — | — | Add to the diagnostics report |
+
+## Log
+
+Newest last. One line per session: date, who, what changed, what was verified, what is next.
+
+- 2026-12-18 · Claude: car flavor, app ID, launch systems, PlatformHooks, audio focus, diagnostics, screen fit, `tools/car/check_car.sh`, AGENTS.md. Verified: car code compiles against android-35 `android.jar` with stubs; 25 JVM tests pass; GameSystem restriction logic tested. Not built with Gradle (no Android SDK in Claude's sandbox). Next: C8 on a machine with the SDK.
