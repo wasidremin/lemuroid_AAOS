@@ -13,6 +13,7 @@ import androidx.navigation.NavController
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.mobile.feature.main.MainRoute
 import com.swordfish.lemuroid.app.mobile.feature.main.navigateToRoute
+import com.swordfish.lemuroid.app.platform.PlatformHooks
 import com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidCardSettingsGroup
 import com.swordfish.lemuroid.app.utils.android.settings.LemuroidSettingsList
@@ -59,6 +60,23 @@ fun SettingsScreen(
             indexingInProgress = indexingInProgress,
             isSaveSyncSupported = state.isSaveSyncSupported,
             navController = navController,
+        )
+        CarSettings()
+    }
+}
+
+/** Car build only: diagnostics and screen fit. The phone build has no car tools and shows nothing. */
+@Composable
+private fun CarSettings() {
+    val context = LocalContext.current
+    val carTools = remember { PlatformHooks.carToolsIntent(context) } ?: return
+    LemuroidCardSettingsGroup(
+        title = { Text(text = stringResource(id = R.string.settings_category_car)) },
+    ) {
+        LemuroidSettingsMenuLink(
+            title = { Text(text = stringResource(id = R.string.settings_title_car_tools)) },
+            subtitle = { Text(text = stringResource(id = R.string.settings_description_car_tools)) },
+            onClick = { context.startActivity(carTools) },
         )
     }
 }

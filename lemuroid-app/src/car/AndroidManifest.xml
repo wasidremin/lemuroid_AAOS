@@ -4,11 +4,13 @@
     only for the "car" flavor, e.g. freeBundleCarDebug.
 
     Driver distraction: games are parked-only. Do NOT add
-    <meta-data android:name="distractionOptimized" android:value="true"/> to any activity.
-    The system blocks the game while driving; the emulator (GLRetroView) already pauses
-    emulation and audio on ON_PAUSE, and Lemuroid auto-saves in onStop.
+    <meta-data android:name="distractionOptimized" android:value="true"/> to any activity,
+    including the car tools below. The system blocks the app while driving; the emulator
+    (GLRetroView) pauses emulation and audio on ON_PAUSE, CarAudioFocus releases focus, and
+    Lemuroid auto-saves in onStop.
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Car-only build -->
     <uses-feature
@@ -29,7 +31,34 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
-    <!-- Lists the app in the Games category on cars -->
-    <application android:appCategory="game" />
+    <!-- Car diagnostics only: lists paired controllers (docs/car/TASKS.md C5). Review before a
+         production release whether it should stay. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- Own name, and the Games category on cars -->
+    <application
+        android:appCategory="game"
+        android:label="@string/car_app_name"
+        tools:replace="android:label">
+
+        <activity
+            android:name="com.swordfish.lemuroid.car.tools.CarToolsActivity"
+            android:exported="false"
+            android:label="@string/car_tools_title"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <activity
+            android:name="com.swordfish.lemuroid.car.diag.CarDiagnosticsActivity"
+            android:exported="false"
+            android:label="@string/car_tools_diagnostics"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+
+        <activity
+            android:name="com.swordfish.lemuroid.car.fit.ScreenFitActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="false"
+            android:label="@string/car_tools_screen_fit"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    </application>
 
 </manifest>

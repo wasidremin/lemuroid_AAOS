@@ -7,6 +7,7 @@ import androidx.work.ListenableWorker
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.google.android.material.color.DynamicColors
+import com.swordfish.lemuroid.app.platform.PlatformHooks
 import com.swordfish.lemuroid.app.shared.covers.CoverUtils
 import com.swordfish.lemuroid.app.shared.startup.GameProcessInitializer
 import com.swordfish.lemuroid.app.shared.startup.MainProcessInitializer
@@ -25,6 +26,10 @@ class LemuroidApplication : DaggerApplication(), HasWorkerInjector, ImageLoaderF
     @SuppressLint("CheckResult")
     override fun onCreate() {
         super.onCreate()
+
+        // First, so the car build's system list and screen fit are in place before any library
+        // scan or activity. A no-op in the phone build.
+        PlatformHooks.onApplicationCreate(this)
 
         val initializeComponent =
             if (isMainProcess()) {

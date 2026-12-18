@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Car build only (English for now). Strings the shared settings screen needs live in
+     src/main/res/values/car_settings_strings.xml, because the phone build compiles that screen too. -->
+<resources>
+    <string name="car_app_name">Lemuroid Car</string>
+
+    <string name="car_save">Save</string>
+    <string name="car_cancel">Cancel</string>
+
+    <string name="car_tools_title">Car tools</string>
+    <string name="car_tools_diagnostics">Car diagnostics</string>
+    <string name="car_tools_diagnostics_help">Checks what this car allows: controllers, USB, the folder picker, audio and the screen. Pair or plug in a controller first, press its buttons on the diagnostics screen, then tap Upload.</string>
+    <string name="car_tools_screen_fit">Screen fit</string>
+    <string name="car_tools_fit_automatic">Screen fit: automatic (Android keeps the app off the screen\'s cut-away corners).</string>
+    <string name="car_tools_fit_calibrated">Screen fit: calibrated to your screen\'s outline.</string>
+
+    <string name="car_fit_instructions">Drag each dot onto the edge of the visible screen; the middle dots follow any slope. Tap a dot, then use the arrows to fine-tune it.</string>
+    <string name="car_fit_nothing_fits">No usable picture fits inside this outline yet: move the dots out to the edges.</string>
+    <string name="car_fit_picture">The app will use %1$d × %2$d pixels.</string>
+    <string name="car_fit_saved">Saved. Every screen now stays inside this outline.</string>
+    <string name="car_fit_automatic">Automatic</string>
+    <string name="car_fit_reset">Back to automatic screen fit.</string>
+
+    <string name="car_diag_intro">Car diagnostics. Press every button on your controller while this screen is open, try the tests, then Upload.</string>
+    <string name="car_diag_refresh">Refresh</string>
+    <string name="car_diag_bluetooth">Allow Bluetooth</string>
+    <string name="car_diag_folder">Test folder picker</string>
+    <string name="car_diag_audio">Test game audio</string>
+    <string name="car_diag_server">Report server</string>
+    <string name="car_diag_upload">Upload report</string>
+    <string name="car_diag_uploading">Uploading…</string>
+    <string name="car_diag_upload_result">Upload: %1$s. Copy saved as %2$s.</string>
+    <string name="car_diag_events">Events (newest last)</string>
+    <string name="car_diag_report">Report</string>
+</resources>

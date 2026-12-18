@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tag on a content view: ScreenFitInstaller already listens to its layout. -->
+    <item name="car_screen_fit_listener" type="id" />
+</resources>
