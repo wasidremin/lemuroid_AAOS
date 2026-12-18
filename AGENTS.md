@@ -42,7 +42,7 @@ These are the only edits outside `src/car`, `src/phone`, `src/testCar` and docs.
 
 | File | Change | Why |
 |---|---|---|
-| `lemuroid-app/build.gradle.kts` | `platform` flavor dimension (`phone` default, `car`); car `applicationId`; `carExcludedCores` packaging excludes; JUnit for tests | Car variant, own Play listing, smaller APK |
+| `lemuroid-app/build.gradle.kts` | `platform` flavor dimension (`phone` default, `car`); car `applicationId`; `carExcludedCores` packaging excludes; car release signed with `secrets/upload-key.properties` when present; JUnit for tests | Car variant, own Play listing, smaller APK, own upload key |
 | `baselineprofile/build.gradle.kts` | Matching `platform` flavors | Variant matching |
 | `build.gradle.kts` (root) | `missingDimensionStrategy("platform", "phone")` for dynamic-feature modules | The cores submodule doesn't know the new dimension |
 | `.github/workflows/publish.yml` | Builds `assembleFreeDynamicPhone` | Keeps the upstream release the phone APK |
@@ -76,6 +76,7 @@ tools/car/check_car.sh                                       # no-SDK fallback: 
 - **No Android SDK** (some agent sandboxes): run `tools/car/check_car.sh` with `ANDROID_JAR` pointing at any API 34+ `android.jar`. It cannot check shared code, Compose or resources. Say so in the log and mark the task `compiled (stubs)`, never `built`.
 - **Emulator:** Android Studio ▸ Device Manager ▸ Automotive. Test landscape 1408p, portrait, and an Equinox-like profile (2914×1134 with synthetic top and right cutouts). Simulate driving under Extended controls ▸ Car data (gear, speed).
 - **The car:** an AAB uploaded to the Play internal track (owner only, C10).
+- **Release AAB:** `./gradlew :lemuroid-app:bundleFreeBundleCarRelease` → `lemuroid-app/build/outputs/bundle/freeBundleCarRelease/`. Signed with the car upload key in `secrets/` (git-ignored, on the owner's ThinkPad only; created 2026-12-18, SHA-256 `17:73:C1:49:…:EC:9A`). Without it the build falls back to upstream's missing `release.jks` and fails.
 
 ## Rules
 

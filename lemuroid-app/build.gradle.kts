@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -103,6 +105,18 @@ android {
             keyAlias = "lemuroid"
             storePassword = "lemuroid"
             keyPassword = "lemuroid"
+        }
+
+        // The car build's own Play upload key (owner, 2026-12-18), kept out of git in secrets/.
+        // Play App Signing holds the app-signing key. Without the file, car release builds fall back
+        // to "release" above.
+        carUploadKey()?.let { props ->
+            create("carUpload") {
+                storeFile = file("$rootDir/secrets/${props.getProperty("storeFile")}")
+                keyAlias = props.getProperty("keyAlias")
+                storePassword = props.getProperty("storePassword")
+                keyPassword = props.getProperty("keyPassword")
+            }
         }
     }
 
@@ -244,8 +258,17 @@ androidComponents {
             variant.packaging.jniLibs.excludes.addAll(
                 carExcludedCores.map { "**/lib${it}_libretro_android.so" },
             )
+            if (variant.buildType == "release") {
+                android.signingConfigs.findByName("carUpload")?.let { variant.signingConfig?.setConfig(it) }
+            }
         }
     }
+}
+
+fun carUploadKey(): Properties? {
+    val file = rootProject.file("secrets/upload-key.properties")
+    if (!file.exists()) return null
+    return Properties().apply { file.inputStream().use { load(it) } }
 }
 
 fun usePlayDynamicFeatures(): Boolean {
