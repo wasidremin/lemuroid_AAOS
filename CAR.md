@@ -36,7 +36,7 @@ From the command line: `./gradlew :lemuroid-app:assembleFreeBundleCarDebug`
 - **Driving block:** with a game running, open the emulator's Extended Controls → **Car data** and switch to driving (gear to Drive and/or speed above 0). The game should be covered by the "can't use while driving" screen, and the sound should stop. Switch back to Park and it should come back.
 - **Controllers:** pair a Bluetooth gamepad with the emulator or car and check the buttons.
 - **Screen sizes:** try both the landscape and portrait Automotive devices.
-- **Relaunch:** leave the app, then open it again from the launcher. Your game should restore (turn on Lemuroid's auto-save setting).
+- **Relaunch:** leave the app, then open it again from the launcher. Your game should restore (Lemuroid's auto-save is on by default). The full roadmap is in `AAOS_PLAN.md`.
 
 ## Before publishing
 
