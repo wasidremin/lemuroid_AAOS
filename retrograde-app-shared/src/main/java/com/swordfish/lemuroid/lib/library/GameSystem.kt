@@ -40,7 +40,7 @@ data class GameSystem(
     val hasTouchScreen: Boolean = false,
 ) {
     companion object {
-        private val SYSTEMS =
+        private val ALL_SYSTEMS =
             listOf(
                 GameSystem(
                     SystemID.ATARI2600,
@@ -1299,23 +1299,48 @@ data class GameSystem(
                 ),
             )
 
-        private val byIdCache by lazy { mapOf(*SYSTEMS.map { it.id.dbname to it }.toTypedArray()) }
-        private val byExtensionCache by lazy {
+        /**
+         * The systems this build offers, or null for every system (the phone build). The car build
+         * narrows it once per process from Application.onCreate (PlatformHooks), before the library
+         * is scanned or read.
+         */
+        @Volatile
+        private var enabledIds: Set<SystemID>? = null
+
+        fun restrictTo(ids: Set<SystemID>) {
+            enabledIds = ids
+        }
+
+        /** Whether this build offers the system with database name [id]. */
+        fun isEnabled(id: String): Boolean = enabledIds?.any { it.dbname == id } ?: true
+
+        private val enabledSystems: List<GameSystem>
+            get() = enabledIds?.let { ids -> ALL_SYSTEMS.filter { it.id in ids } } ?: ALL_SYSTEMS
+
+        // Every system, so a game already in the database always resolves to its system.
+        private val byIdCache by lazy { mapOf(*ALL_SYSTEMS.map { it.id.dbname to it }.toTypedArray()) }
+
+        @Volatile
+        private var byExtensionCache: Pair<Set<SystemID>?, Map<String, GameSystem>>? = null
+
+        private fun byExtension(): Map<String, GameSystem> {
+            val ids = enabledIds
+            byExtensionCache?.let { (cachedIds, map) -> if (cachedIds == ids) return map }
             val mutableMap = mutableMapOf<String, GameSystem>()
-            for (system in SYSTEMS) {
+            for (system in enabledSystems) {
                 for (extension in system.uniqueExtensions) {
                     mutableMap[extension.toLowerCase(Locale.US)] = system
                 }
             }
-            mutableMap.toMap()
+            return mutableMap.toMap().also { byExtensionCache = ids to it }
         }
 
         fun findById(id: String): GameSystem = byIdCache.getValue(id)
 
-        fun all() = SYSTEMS
+        fun all() = enabledSystems
 
         fun getSupportedExtensions(): List<String> {
-            return SYSTEMS.flatMap { it.supportedExtensions }
+            return enabledSystems.flatMap { it.supportedExtensions }
         }
 
         fun findSystemForCore(coreID: CoreID): List<GameSystem> {
@@ -1323,7 +1348,7 @@ data class GameSystem(
         }
 
         fun findByUniqueFileExtension(fileExtension: String): GameSystem? =
-            byExtensionCache[fileExtension.toLowerCase(Locale.US)]
+            byExtension()[fileExtension.toLowerCase(Locale.US)]
 
         data class ScanOptions(
             val scanByFilename: Boolean = true,

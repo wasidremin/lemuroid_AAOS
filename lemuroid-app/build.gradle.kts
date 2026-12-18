@@ -72,10 +72,13 @@ android {
             isDefault = true
         }
 
-        // Android Automotive OS (parked-only game). Extra manifest entries live in src/car.
-        // Recommended variant for cars: freeBundleCarDebug / freeBundleCarRelease.
+        // Android Automotive OS (parked-only game). Car-only code, manifest and resources live in
+        // src/car; src/phone holds the no-op twins. Build freeBundleCarDebug / freeBundleCarRelease:
+        // see AGENTS.md and docs/car/.
         create("car") {
             dimension = "platform"
+            // Its own Play listing (owner, 2026-12-18); com.swordfish.lemuroid belongs to upstream.
+            applicationId = "wasidremin.lemuroid.car"
         }
     }
 
@@ -220,6 +223,29 @@ dependencies {
 
     kapt(deps.libs.dagger.android.processor)
     kapt(deps.libs.dagger.compiler)
+
+    // JVM tests for the car build's pure decisions (src/testCar).
+    testImplementation("junit:junit:4.13.2")
+}
+
+// The car build launches with five systems (owner, 2026-12-18): NES, SNES, Game Boy / Color, GBA,
+// Genesis. CarSystems.ENABLED (src/car) hides the rest from the library; this drops their cores
+// from the car APK. Keep the two lists in step. A core added upstream ships until it is named here.
+val carExcludedCores =
+    listOf(
+        "armsx2", "azahar", "citra", "desmume", "dolphin", "dosbox_pure", "fbneo", "handy",
+        "mame2003_plus", "mednafen_ngp", "mednafen_pce_fast", "mednafen_wswan", "melonds",
+        "mupen64plus_next_gles3", "pcsx_rearmed", "ppsspp", "prosystem", "stella",
+    )
+
+androidComponents {
+    onVariants { variant ->
+        if (variant.flavorName?.endsWith("Car") == true) {
+            variant.packaging.jniLibs.excludes.addAll(
+                carExcludedCores.map { "**/lib${it}_libretro_android.so" },
+            )
+        }
+    }
 }
 
 fun usePlayDynamicFeatures(): Boolean {

@@ -41,6 +41,10 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
             }.getOrElse {
                 Timber.e("Error in retrieving $storageFile metadata: $it... Skipping.")
                 null
+            }?.takeIf { found ->
+                // A CRC or name match can name a system this build does not offer (the car build
+                // ships five); such a file is that system's game, so it is skipped, not re-guessed.
+                found.system?.let { GameSystem.isEnabled(it) } ?: true
             }
 
         metadata?.let { Timber.d("Metadata retrieved for item: $it") }
