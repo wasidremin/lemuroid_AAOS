@@ -14,7 +14,7 @@ android {
         versionName = "1.17.0" // Always remember to update Cores Tag!
         applicationId = "com.swordfish.lemuroid"
     }
-    flavorDimensions += listOf("opensource", "cores")
+    flavorDimensions += listOf("opensource", "cores", "platform")
 
     if (usePlayDynamicFeatures()) {
         println("Building Google Play version. Bundling dynamic features.")
@@ -64,6 +64,18 @@ android {
         // Download cores on demand (from GooglePlay or GitHub)
         create("dynamic") {
             dimension = "cores"
+        }
+
+        // Phones, tablets and Android TV (the original Lemuroid build)
+        create("phone") {
+            dimension = "platform"
+            isDefault = true
+        }
+
+        // Android Automotive OS (parked-only game). Extra manifest entries live in src/car.
+        // Recommended variant for cars: freeBundleCarDebug / freeBundleCarRelease.
+        create("car") {
+            dimension = "platform"
         }
     }
 

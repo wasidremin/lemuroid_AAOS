@@ -62,6 +62,11 @@ subprojects {
                     minSdkVersion(deps.android.minSdkVersion)
                     targetSdkVersion(deps.android.targetSdkVersion)
                     multiDexEnabled = true
+                    // The Play dynamic core modules live in the lemuroid-cores submodule and
+                    // don't know about the "platform" flavor, so point them at the phone build.
+                    if (plugins.hasPlugin("com.android.dynamic-feature")) {
+                        missingDimensionStrategy("platform", "phone")
+                    }
                 }
                 lintOptions {
                     isAbortOnError = true

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android Automotive OS (AAOS) additions. Merged on top of src/main/AndroidManifest.xml
+    only for the "car" flavor, e.g. freeBundleCarDebug.
+
+    Driver distraction: games are parked-only. Do NOT add
+    <meta-data android:name="distractionOptimized" android:value="true"/> to any activity.
+    The system blocks the game while driving; the emulator (GLRetroView) already pauses
+    emulation and audio on ON_PAUSE, and Lemuroid auto-saves in onStop.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Car-only build -->
+    <uses-feature
+        android:name="android.hardware.type.automotive"
+        android:required="true" />
+
+    <!-- Hardware that cars may not have: never required -->
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.screen.portrait"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.screen.landscape"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
+    <!-- Lists the app in the Games category on cars -->
+    <application android:appCategory="game" />
+
+</manifest>

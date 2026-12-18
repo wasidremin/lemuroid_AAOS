@@ -26,12 +26,14 @@ android {
 
     targetProjectPath = ":lemuroid-app"
 
-    flavorDimensions += listOf("opensource", "cores")
+    flavorDimensions += listOf("opensource", "cores", "platform")
     productFlavors {
         create("free") { dimension = "opensource" }
         create("play") { dimension = "opensource" }
         create("bundle") { dimension = "cores" }
         create("dynamic") { dimension = "cores" }
+        create("phone") { dimension = "platform" }
+        create("car") { dimension = "platform" }
     }
 }
 
