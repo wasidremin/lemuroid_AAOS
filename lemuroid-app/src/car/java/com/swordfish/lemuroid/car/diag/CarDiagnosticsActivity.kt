@@ -489,6 +489,34 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
             val outcome = set.fold({ if (it) "sent" else "refused" }, { "failed: " + it.javaClass.simpleName })
             log("pairing pin 0000: $outcome")
         }
+        if (variant == PAIRING_VARIANT_CONSENT && device.address == pairingAddress) {
+            openSystemPairingScreen(intent)
+        }
+    }
+
+    /**
+     * A consent request needs the system's "Pair with…?" question: only a privileged app may answer
+     * it. GM's car never shows it, so pairing fails with "auth failed" after 30 s (252003 report,
+     * 2026-12-18). Try opening the system's pairing screen ourselves and log what the car has.
+     */
+    private fun openSystemPairingScreen(request: Intent) {
+        val screen =
+            Intent(BluetoothDevice.ACTION_PAIRING_REQUEST).apply {
+                request.extras?.let { putExtras(it) }
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        val handlers =
+            runCatching {
+                @Suppress("DEPRECATION")
+                packageManager.queryIntentActivities(screen, 0).map {
+                    val info = it.activityInfo
+                    info.packageName + "/" + info.name.substringAfterLast('.') + " exported=" + info.exported +
+                        " permission=" + (info.permission ?: "none")
+                }
+            }.getOrElse { listOf("query failed: " + it.javaClass.simpleName) }
+        log("system pairing screens: " + if (handlers.isEmpty()) "none" else handlers.joinToString("; "))
+        val opened = runCatching { startActivity(screen) }
+        log("system pairing screen: " + opened.fold({ "opened" }, { "failed: " + it.javaClass.simpleName }))
     }
 
     @SuppressLint("MissingPermission")
@@ -667,6 +695,9 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
 
         // BluetoothDevice.EXTRA_REASON, hidden; values are the UNBOND_REASON_* constants.
         const val EXTRA_UNBOND_REASON = "android.bluetooth.device.extra.REASON"
+
+        // BluetoothDevice.PAIRING_VARIANT_CONSENT, hidden.
+        const val PAIRING_VARIANT_CONSENT = 3
 
         val BLUETOOTH_PERMISSIONS =
             arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)

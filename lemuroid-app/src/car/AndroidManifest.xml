@@ -41,6 +41,13 @@
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="s" />
 
+    <!-- Find controllers looks up the system's Bluetooth pairing screen (C22, 2026-12-18) -->
+    <queries>
+        <intent>
+            <action android:name="android.bluetooth.device.action.PAIRING_REQUEST" />
+        </intent>
+    </queries>
+
     <!-- Own name, and the Games category on cars -->
     <application
         android:appCategory="game"
