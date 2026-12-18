@@ -80,6 +80,41 @@ object ScreenFit {
     }
 
     /**
+     * Pure: how far the window's system-bar and cutout [insets] reach into [content], per side. Both
+     * boxes in display pixels. An edge-to-edge screen (Lemuroid's Compose screens) pads itself by
+     * exactly this much; a window that fits inside the bars gets 0, because its content view already
+     * starts below them.
+     */
+    fun insetsOverContent(
+        insets: Margins,
+        window: Box,
+        content: Box,
+    ): Margins =
+        Margins(
+            left = (insets.left - (content.l - window.l)).coerceAtLeast(0),
+            top = (insets.top - (content.t - window.t)).coerceAtLeast(0),
+            right = (insets.right - (window.r - content.r)).coerceAtLeast(0),
+            bottom = (insets.bottom - (window.b - content.b)).coerceAtLeast(0),
+        )
+
+    /**
+     * Pure: the padding still needed once the screen's own inset padding ([selfInset], from
+     * [insetsOverContent]) is in place. That padding sits inside ours, so the two add up: on the AAOS
+     * 14 emulator (2026-12-18) the library's top bar gained a second status-bar height when a
+     * calibration padded the full [margins].
+     */
+    fun minusSelfInset(
+        margins: Margins,
+        selfInset: Margins,
+    ): Margins =
+        Margins(
+            left = (margins.left - selfInset.left).coerceAtLeast(0),
+            top = (margins.top - selfInset.top).coerceAtLeast(0),
+            right = (margins.right - selfInset.right).coerceAtLeast(0),
+            bottom = (margins.bottom - selfInset.bottom).coerceAtLeast(0),
+        )
+
+    /**
      * Pure: a saved outline (display per-mille) in the editor window's own pixels, clamped to the
      * window. Null when nothing valid is saved.
      */

@@ -30,7 +30,7 @@ Two agents share this branch. Small, focused commits, one task per commit where 
 | `lemuroid-app/src/car/java/com/swordfish/lemuroid/app/platform/PlatformHooks.kt` | The car build's hooks: the only entry points from shared code into car code |
 | `lemuroid-app/src/phone/java/.../app/platform/PlatformHooks.kt` | The phone build's no-op twin. **Same public signatures**, checked by `tools/car/check_car.sh` |
 | `lemuroid-app/src/car/java/com/swordfish/lemuroid/car/` | `CarSystems` (launch systems), `audio/` (audio focus), `fit/` (screen fit), `diag/` (diagnostics), `tools/` (Car tools screen) |
-| `lemuroid-app/src/testCar/` | JVM unit tests for the car build's pure decisions |
+| `lemuroid-app/src/testCar/` | JVM unit tests for the car build's pure decisions. `car/shared/` holds tests that need the shared modules: Gradle only, `check_car.sh` skips them |
 | `lemuroid-app/src/main/java/.../app/platform/GameAudioControl.kt` | The one shared interface the hooks need |
 | `tools/car/check_car.sh` | Compiles car code and runs its tests without a full Android build |
 | `docs/car/` | `PLAN.md` (what and why), `TASKS.md` (board and log), `NOTICE.md` (outside code and facts) |
@@ -53,6 +53,7 @@ These are the only edits outside `src/car`, `src/phone`, `src/testCar` and docs.
 | `GameSystem.kt` (retrograde-app-shared) | `restrictTo`, `isEnabled`, filtered `all()`; `findById` still sees every system | Launch systems only |
 | `LibretroDBMetadataProvider.kt` | Drops scan results for systems the build doesn't offer | A CRC match can name a disabled system |
 | `MainActivity.kt` (mobile) | Help text lists `GameSystem.all()` folders | Shows only the offered systems |
+| `CoresSelection.kt` (retrograde-app-shared) | `getSelectedCores()` emits an empty list when no system has a core choice | `combine()` over no flows never emits; the car's Home stayed blank (emulator, 2026-12-18) |
 
 To add a new hook: add the function to **both** `PlatformHooks` files with identical signatures, call it from shared code, and add the file to the table above.
 

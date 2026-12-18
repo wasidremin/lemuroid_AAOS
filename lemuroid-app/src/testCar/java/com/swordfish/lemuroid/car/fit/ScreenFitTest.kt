@@ -85,4 +85,41 @@ class ScreenFitTest {
     fun nothingSavedMeansTheEditorStartsFresh() {
         assertNull(ScreenFit.savedOutlineInWindow(null, display.width, display.height, equinoxWindow))
     }
+
+    /** The AAOS 14 emulator's 1408×792 screen with its 76 px status bar (2026-12-18). */
+    private val emulatorWindow = ScreenFit.Box(0, 0, 1408, 696)
+    private val emulatorBars = ScreenFit.Margins(0, 76, 0, 0)
+
+    @Test
+    fun anEdgeToEdgeScreenPadsItselfForTheBarsItDrawsUnder() {
+        assertEquals(
+            ScreenFit.Margins(0, 76, 0, 0),
+            ScreenFit.insetsOverContent(emulatorBars, emulatorWindow, emulatorWindow),
+        )
+    }
+
+    @Test
+    fun aContentViewAlreadyBelowTheBarsPadsNothingForThem() {
+        val belowBar = ScreenFit.Box(0, 76, 1408, 696)
+        assertEquals(ScreenFit.Margins.NONE, ScreenFit.insetsOverContent(emulatorBars, emulatorWindow, belowBar))
+    }
+
+    @Test
+    fun theBarPaddingAScreenDrawsItselfIsNotAddedAgain() {
+        val glass = ScreenFit.Box(24, 123, 1384, 768)
+        val margins = ScreenFit.marginsFor(glass, emulatorWindow)
+        val selfInset = ScreenFit.insetsOverContent(emulatorBars, emulatorWindow, emulatorWindow)
+        val padding = ScreenFit.minusSelfInset(margins, selfInset)
+        assertEquals(ScreenFit.Margins(24, 47, 24, 0), padding)
+        assertEquals(glass.t, emulatorWindow.t + padding.top + selfInset.top)
+    }
+
+    @Test
+    fun barsTallerThanTheGlassMarginLeaveNoExtraPadding() {
+        val margins = ScreenFit.Margins(10, 40, 10, 10)
+        assertEquals(
+            ScreenFit.Margins(10, 0, 10, 10),
+            ScreenFit.minusSelfInset(margins, ScreenFit.Margins(0, 76, 0, 0)),
+        )
+    }
 }

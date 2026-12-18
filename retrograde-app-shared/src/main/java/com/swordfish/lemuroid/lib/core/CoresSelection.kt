@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -43,6 +44,10 @@ class CoresSelection(
                     .map { SelectedCore(system, it) }
             }
 
+        // combine() over no flows completes without a value, and Home waits on this one. The car
+        // build offers only systems with a single core, so its Home stayed blank and games could
+        // not start (AAOS 14 emulator, 2026-12-18).
+        if (configurationFlows.isEmpty()) return flowOf(emptyList())
         return combine(configurationFlows) { it.toList() }
     }
 

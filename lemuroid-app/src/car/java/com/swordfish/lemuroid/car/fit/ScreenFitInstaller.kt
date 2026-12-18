@@ -2,8 +2,10 @@ package com.swordfish.lemuroid.car.fit
 
 import android.app.Activity
 import android.app.Application
+import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.view.WindowInsets
 import com.swordfish.lemuroid.R
 
 /**
@@ -67,13 +69,33 @@ object ScreenFitInstaller {
             ScreenFitStore.load(activity)?.let { stored ->
                 val display = ScreenFitStore.displaySize(activity)
                 ScreenFit.glassBox(stored, display.x, display.y)?.let { glass ->
-                    ScreenFit.marginsFor(glass, ScreenFitStore.boxOnScreen(content))
+                    val box = ScreenFitStore.boxOnScreen(content)
+                    val window = ScreenFitStore.boxOnScreen(content.rootView)
+                    val selfInset = ScreenFit.insetsOverContent(windowInsets(content), window, box)
+                    ScreenFit.minusSelfInset(ScreenFit.marginsFor(glass, box), selfInset)
                 }
             } ?: ScreenFit.Margins.NONE
         if (content.paddingLeft != margins.left || content.paddingTop != margins.top ||
             content.paddingRight != margins.right || content.paddingBottom != margins.bottom
         ) {
             content.setPadding(margins.left, margins.top, margins.right, margins.bottom)
+        }
+    }
+
+    /** The window's system bars and display cutout, as an edge-to-edge screen would pad for them. */
+    private fun windowInsets(view: View): ScreenFit.Margins {
+        val insets = view.rootWindowInsets ?: return ScreenFit.Margins.NONE
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            ScreenFit.Margins(i.left, i.top, i.right, i.bottom)
+        } else {
+            @Suppress("DEPRECATION")
+            ScreenFit.Margins(
+                insets.systemWindowInsetLeft,
+                insets.systemWindowInsetTop,
+                insets.systemWindowInsetRight,
+                insets.systemWindowInsetBottom,
+            )
         }
     }
 }

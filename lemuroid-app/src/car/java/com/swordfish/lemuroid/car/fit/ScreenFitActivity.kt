@@ -29,7 +29,6 @@ class ScreenFitActivity : Activity(), FullWindowActivity {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        useWholePanel()
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
         editor = OutlineEditorView(this)
         root.addView(editor, FrameLayout.LayoutParams(-1, -1))
@@ -74,6 +73,10 @@ class ScreenFitActivity : Activity(), FullWindowActivity {
             if (r - l != or - ol || b - t != ob - ot) editor.post { startEditing() }
         }
         setContentView(root)
+        // After setContentView: before it the window has no decor view, and insetsController threw a
+        // NullPointerException on the AAOS 14 emulator (2026-12-18). Still before the first layout,
+        // so the cutout mode applies to the first measurement.
+        useWholePanel()
     }
 
     private fun useWholePanel() {

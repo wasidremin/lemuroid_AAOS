@@ -78,7 +78,7 @@ diff "$WORK/phone.sig" "$WORK/car.sig" || { echo "PlatformHooks twins differ"; e
 echo "== car unit tests (pure JVM)"
 CAR="$SRC/car/java/com/swordfish/lemuroid/car"
 pure=("$CAR/fit/GlassOutline.kt" "$CAR/fit/ScreenFit.kt" "$CAR/audio/AudioFocusPolicy.kt" "$CAR/diag/DiagnosticsFormat.kt")
-out=$(kotlinc -cp "$STDLIB:$ANDROID_JAR:$JUNIT:$HAMCREST" "${pure[@]}" $(find "$SRC/testCar" -name "*.kt") -d "$WORK/tests")
+out=$(kotlinc -cp "$STDLIB:$ANDROID_JAR:$JUNIT:$HAMCREST" "${pure[@]}" $(find "$SRC/testCar" -name "*.kt" -not -path "*/car/shared/*") -d "$WORK/tests")
 echo "$out" | grep -E "error:" && exit 1
 classes=$(cd "$WORK/tests" && find . -name "*Test.class" | sed 's#^\./##; s#\.class$##; s#/#.#g')
 java -cp "$WORK/tests:$STDLIB:$JUNIT:$HAMCREST" org.junit.runner.JUnitCore $classes 2>&1 | grep -v "^Picked up" | tail -5

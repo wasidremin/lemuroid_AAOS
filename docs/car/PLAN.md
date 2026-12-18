@@ -38,6 +38,7 @@ Nobody has published whether a GM VCU car accepts a game controller, over Blueto
 | Car Files app (`com.android.car.documentsui`) is installed but hidden. It shows USB drives in its side list. | `host/gm_ccpa/.../FilesApp.kt` | ROMs from a USB stick may work through Lemuroid's existing folder picker. Still unproven on the car. |
 | Driver display: display 2, 2000×810, open to ordinary apps. | `docs/host/01_ANDROID_AND_AAOS.md` | Don't put games there. It would invite a distraction rejection. |
 | GM's audio routing (gminfo3.7 reference) sends `USAGE_GAME` to the media bus. Apps have no control over routing. | `carlink_native/documents/reference/gminfo/third_party_access.md` | Request audio focus so the game doesn't play on top of the radio. This mapping is from gminfo3.7, not verified on the VCU. |
+| LibretroDroid's game stream plays as `USAGE_MEDIA` (AAudio), not `USAGE_GAME`. AAOS puts both usages in its MUSIC context, so a `USAGE_GAME` focus request still covers it. | AAOS 14 emulator, `dumpsys audio`, 2026-12-18 | Routing and focus behave as media. Check on the car (C11). |
 | An upload receiver on your server already takes logs from the car. | `CLAUDE.md`, "On this server" | Reuse it for Phase 0 probe reports. Logs carry numbers only: no MAC addresses. |
 
 ### 1.3 Google's and GM's rules for car games
