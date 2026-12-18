@@ -245,6 +245,11 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
+// Car version codes are upstream's code × 1000 + carBuild, so they only go up and an upstream bump stays
+// ahead of every earlier car build. Raise carBuild for each Play upload; reset it to 1 when upstream's
+// versionCode changes. Play consumed 252 on a refused upload (2026-12-18).
+val carBuild = 1
+
 // The car build launches with five systems (owner, 2026-12-18): NES, SNES, Game Boy / Color, GBA,
 // Genesis. CarSystems.ENABLED (src/car) hides the rest from the library; this drops their cores
 // from the car APK. Keep the two lists in step. A core added upstream ships until it is named here.
@@ -264,6 +269,8 @@ androidComponents {
             if (variant.buildType == "release") {
                 android.signingConfigs.findByName("carUpload")?.let { variant.signingConfig?.setConfig(it) }
             }
+            val upstreamCode = android.defaultConfig.versionCode ?: 0
+            variant.outputs.forEach { it.versionCode.set(upstreamCode * 1000 + carBuild) }
         }
     }
 }
