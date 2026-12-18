@@ -92,6 +92,36 @@ object DiagnosticsFormat {
             else -> "state $state"
         }
 
+    /** Pure: why a pairing fell back to none (BluetoothDevice's hidden UNBOND_REASON_* values). */
+    fun unbondReason(reason: Int): String =
+        when (reason) {
+            1 -> "auth failed"
+            2 -> "auth rejected"
+            3 -> "auth canceled"
+            4 -> "remote device down"
+            5 -> "discovery in progress"
+            6 -> "auth timeout"
+            7 -> "repeated attempts"
+            8 -> "remote auth canceled"
+            9 -> "removed"
+            -1 -> "not given"
+            else -> "code $reason"
+        }
+
+    /** Pure: a pairing request's method (BluetoothDevice.PAIRING_VARIANT_* values). */
+    fun pairingVariant(variant: Int): String =
+        when (variant) {
+            0 -> "pin"
+            1 -> "passkey"
+            2 -> "passkey confirmation"
+            3 -> "consent"
+            4 -> "display passkey"
+            5 -> "display pin"
+            6 -> "oob consent"
+            7 -> "16-digit pin"
+            else -> "variant $variant"
+        }
+
     /** Pure: a Bluetooth profile connection state as a word. */
     fun profileState(state: Int): String =
         when (state) {

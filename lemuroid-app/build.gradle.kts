@@ -248,7 +248,7 @@ dependencies {
 // Car version codes are upstream's code × 1000 + carBuild, so they only go up and an upstream bump stays
 // ahead of every earlier car build. Raise carBuild for each Play upload; reset it to 1 when upstream's
 // versionCode changes. Play consumed 252 on a refused upload (2026-12-18).
-val carBuild = 2
+val carBuild = 3
 
 // The car build launches with five systems (owner, 2026-12-18): NES, SNES, Game Boy / Color, GBA,
 // Genesis. CarSystems.ENABLED (src/car) hides the rest from the library; this drops their cores

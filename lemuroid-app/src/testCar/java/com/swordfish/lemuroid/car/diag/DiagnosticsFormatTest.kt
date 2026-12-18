@@ -80,4 +80,13 @@ class DiagnosticsFormatTest {
         assertEquals(listOf("c", "d"), DiagnosticsFormat.keepLast(listOf("a", "b", "c", "d"), 2))
         assertEquals(listOf("a"), DiagnosticsFormat.keepLast(listOf("a"), 2))
     }
+
+    @Test
+    fun aFailedPairingSaysWhyAndARequestSaysItsMethod() {
+        assertEquals("auth timeout", DiagnosticsFormat.unbondReason(6))
+        assertEquals("not given", DiagnosticsFormat.unbondReason(-1))
+        assertEquals("code 42", DiagnosticsFormat.unbondReason(42))
+        assertEquals("pin", DiagnosticsFormat.pairingVariant(0))
+        assertEquals("consent", DiagnosticsFormat.pairingVariant(3))
+    }
 }

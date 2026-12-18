@@ -66,6 +66,10 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
 
     // Addresses stay in memory only, to tell devices apart; they never reach the log.
     private val seen = mutableSetOf<String>()
+    private var pairingAddress: String? = null
+
+    // The car sends DISCOVERY_FINISHED several times per cancel (car, 2026-12-18): log it once.
+    private var scanning = false
 
     private val lastAxes = mutableMapOf<String, Float>()
 
@@ -115,6 +119,7 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
                 addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
                 addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
                 addAction(HID_HOST_STATE_CHANGED)
+                addAction(BluetoothDevice.ACTION_PAIRING_REQUEST)
             }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(usbReceiver, filter, Context.RECEIVER_EXPORTED)
@@ -435,21 +440,54 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
         val deviceClass = device?.let { runCatching { it.bluetoothClass?.deviceClass }.getOrNull() } ?: 0
         val label = device?.let { describeBluetooth(it, deviceClass) } ?: "?"
         when (intent.action) {
-            BluetoothAdapter.ACTION_DISCOVERY_STARTED -> log("discovery: scanning")
-            BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> log("discovery: finished, " + seen.size + " devices seen")
+            BluetoothAdapter.ACTION_DISCOVERY_STARTED -> {
+                scanning = true
+                log("discovery: scanning")
+            }
+            BluetoothAdapter.ACTION_DISCOVERY_FINISHED ->
+                if (scanning) {
+                    scanning = false
+                    log("discovery: finished, " + seen.size + " devices seen")
+                }
             BluetoothDevice.ACTION_FOUND -> if (device != null) onFound(device, deviceClass, label)
             BluetoothDevice.ACTION_BOND_STATE_CHANGED -> {
                 val from = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1)
                 val to = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
-                log("bond $label: " + DiagnosticsFormat.bondState(from) + " -> " + DiagnosticsFormat.bondState(to))
+                // The reason is a hidden extra; it says why a pairing fell back to none.
+                val reason = intent.getIntExtra(EXTRA_UNBOND_REASON, -1)
+                val why = if (to == BluetoothDevice.BOND_NONE) ", " + DiagnosticsFormat.unbondReason(reason) else ""
+                val change = DiagnosticsFormat.bondState(from) + " -> " + DiagnosticsFormat.bondState(to)
+                log("bond $label: $change$why")
                 refresh()
             }
+            BluetoothDevice.ACTION_PAIRING_REQUEST -> if (device != null) onPairingRequest(device, intent, label)
             BluetoothDevice.ACTION_ACL_CONNECTED -> log("link up: $label")
             BluetoothDevice.ACTION_ACL_DISCONNECTED -> log("link down: $label")
             HID_HOST_STATE_CHANGED -> {
                 val state = intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)
                 log("hid host $label: " + DiagnosticsFormat.profileState(state))
             }
+        }
+    }
+
+    /**
+     * Logs which pairing method the device asks for. The 252002 car report showed the Stratus Duo
+     * connect, stay at "bonding" for about 35 s and fall back to none (2026-12-18), as if a
+     * confirmation was never answered. A legacy PIN request from a device the driver tapped Pair
+     * on gets the usual controller PIN, 0000; any other method needs the system's own dialog.
+     */
+    @SuppressLint("MissingPermission")
+    private fun onPairingRequest(
+        device: BluetoothDevice,
+        intent: Intent,
+        label: String,
+    ) {
+        val variant = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1)
+        log("pairing request $label: " + DiagnosticsFormat.pairingVariant(variant))
+        if (variant == BluetoothDevice.PAIRING_VARIANT_PIN && device.address == pairingAddress) {
+            val set = runCatching { device.setPin("0000".toByteArray()) }
+            val outcome = set.fold({ if (it) "sent" else "refused" }, { "failed: " + it.javaClass.simpleName })
+            log("pairing pin 0000: $outcome")
         }
     }
 
@@ -466,6 +504,7 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
         val pair =
             button(getString(R.string.car_diag_pair)) {
                 runCatching { bluetoothAdapter()?.cancelDiscovery() }
+                pairingAddress = device.address
                 val asked = runCatching { device.createBond() }
                 val outcome =
                     asked.fold({ if (it) "requested" else "refused" }, { "failed: " + it.javaClass.simpleName })
@@ -625,6 +664,9 @@ class CarDiagnosticsActivity : Activity(), FullWindowActivity {
         // since Android 4 (BluetoothProfile.java, BluetoothHidHost.java).
         const val HID_HOST = 4
         const val HID_HOST_STATE_CHANGED = "android.bluetooth.input.profile.action.CONNECTION_STATE_CHANGED"
+
+        // BluetoothDevice.EXTRA_REASON, hidden; values are the UNBOND_REASON_* constants.
+        const val EXTRA_UNBOND_REASON = "android.bluetooth.device.extra.REASON"
 
         val BLUETOOTH_PERMISSIONS =
             arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
