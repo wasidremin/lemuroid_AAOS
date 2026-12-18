@@ -44,32 +44,38 @@ class OutlineEditorView(ctx: Context) : View(ctx) {
     /** True while a dot is being dragged (the controls fade so they never hide the dot). */
     var onDragging: ((Boolean) -> Unit)? = null
 
-    private val deadPaint = Paint().apply {
-        color = 0x66FF3030
-        style = Paint.Style.FILL
-    }
-    private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF00E5FF.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = 3f * density
-    }
-    private val guidePaint = Paint().apply {
-        color = 0x8000E5FF.toInt()
-        strokeWidth = 1f * density
-    }
-    private val rectFill = Paint().apply {
-        color = 0x1A4ADE80
-        style = Paint.Style.FILL
-    }
-    private val rectStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF4ADE80.toInt()
-        style = Paint.Style.STROKE
-        strokeWidth = 2f * density
-    }
-    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 3f * density
-    }
+    private val deadPaint =
+        Paint().apply {
+            color = 0x66FF3030
+            style = Paint.Style.FILL
+        }
+    private val edgePaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF00E5FF.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 3f * density
+        }
+    private val guidePaint =
+        Paint().apply {
+            color = 0x8000E5FF.toInt()
+            strokeWidth = 1f * density
+        }
+    private val rectFill =
+        Paint().apply {
+            color = 0x1A4ADE80
+            style = Paint.Style.FILL
+        }
+    private val rectStroke =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF4ADE80.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 2f * density
+        }
+    private val ring =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f * density
+        }
     private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val path = Path()
 

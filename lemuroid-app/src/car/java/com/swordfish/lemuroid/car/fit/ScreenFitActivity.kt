@@ -33,13 +33,14 @@ class ScreenFitActivity : Activity(), FullWindowActivity {
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF000000.toInt()) }
         editor = OutlineEditorView(this)
         root.addView(editor, FrameLayout.LayoutParams(-1, -1))
-        hint = TextView(this).apply {
-            text = getString(R.string.car_fit_instructions)
-            setTextColor(0xFFFFFFFF.toInt())
-            textSize = 16f
-            maxWidth = dp(420)
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-        }
+        hint =
+            TextView(this).apply {
+                text = getString(R.string.car_fit_instructions)
+                setTextColor(0xFFFFFFFF.toInt())
+                textSize = 16f
+                maxWidth = dp(420)
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+            }
         val arrows =
             row(
                 command("◀") { editor.nudge(-NUDGE, 0f) },
@@ -167,7 +168,12 @@ class ScreenFitActivity : Activity(), FullWindowActivity {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             for (b in buttons) {
-                addView(b, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(4); marginEnd = dp(4) })
+                val params =
+                    LinearLayout.LayoutParams(-2, -2).apply {
+                        marginStart = dp(4)
+                        marginEnd = dp(4)
+                    }
+                addView(b, params)
             }
         }
 
