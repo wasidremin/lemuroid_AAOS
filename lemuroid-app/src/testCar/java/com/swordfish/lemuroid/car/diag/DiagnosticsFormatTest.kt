@@ -89,4 +89,10 @@ class DiagnosticsFormatTest {
         assertEquals("pin", DiagnosticsFormat.pairingVariant(0))
         assertEquals("consent", DiagnosticsFormat.pairingVariant(3))
     }
+
+    @Test
+    fun aUsbDrivesLabelNeverReachesTheReport() {
+        assertEquals("removable", DiagnosticsFormat.volumeLabel("Someone's drive", true))
+        assertEquals("Internal shared storage", DiagnosticsFormat.volumeLabel("Internal shared storage", false))
+    }
 }

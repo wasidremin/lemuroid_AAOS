@@ -33,12 +33,25 @@ object CarEventLog {
     private const val FILE_NAME = "car-events.log"
     private const val MAX_BYTES = 256 * 1024
 
+    // Raised when older lines must not be uploaded again: 2 drops USB drive labels (2026-12-18).
+    private const val FORMAT = 2
+
     private var file: File? = null
     private var process = "?"
 
     /** Called once per process from PlatformHooks.onApplicationCreate. */
     fun install(app: Application) {
-        file = File(app.filesDir, FILE_NAME)
+        val log = File(app.filesDir, FILE_NAME)
+        val format = File(app.filesDir, "$FILE_NAME.format")
+        synchronized(this) {
+            runCatching {
+                if (format.takeIf { it.exists() }?.readText()?.trim() != FORMAT.toString()) {
+                    log.delete()
+                    format.writeText(FORMAT.toString())
+                }
+            }
+        }
+        file = log
         val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Application.getProcessName() else null
         val isMain = processName == null || processName == app.packageName
         process = if (isMain) "main" else processName.orEmpty().substringAfter(':')
@@ -89,7 +102,8 @@ object CarEventLog {
         context: Context,
         volume: StorageVolume,
     ): String =
-        "'" + volume.getDescription(context) + "' removable=" + volume.isRemovable +
+        "'" + DiagnosticsFormat.volumeLabel(volume.getDescription(context), volume.isRemovable) +
+            "' removable=" + volume.isRemovable +
             " primary=" + volume.isPrimary + " state=" + volume.state
 
     private fun watchDevices(app: Application) {

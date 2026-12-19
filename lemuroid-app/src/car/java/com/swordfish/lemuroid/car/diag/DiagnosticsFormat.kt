@@ -92,6 +92,16 @@ object DiagnosticsFormat {
             else -> "state $state"
         }
 
+    /**
+     * Pure: how the report names a storage volume. A USB drive's label is the owner's own text and
+     * can hold a person's name (the 252004 report did, 2026-12-18), so removable volumes are only
+     * "removable"; the USB line's vid:pid tells drives apart.
+     */
+    fun volumeLabel(
+        description: String,
+        isRemovable: Boolean,
+    ): String = if (isRemovable) "removable" else description
+
     /** Pure: why a pairing fell back to none (BluetoothDevice's hidden UNBOND_REASON_* values). */
     fun unbondReason(reason: Int): String =
         when (reason) {
